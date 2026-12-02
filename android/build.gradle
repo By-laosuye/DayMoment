@@ -24,6 +24,12 @@ subprojects { p ->
             }
             p.android.namespace = pkg ?: "com.example.${p.name}"
         }
+        // 老插件（如 isar_flutter_libs）默认 compileSdk 过低，release 资源校验会报
+        // android:attr/lStar not found。统一提到 35，避免 debug/release 行为不一致。
+        if (p.extensions.findByName("android") != null &&
+            p.android.hasProperty("compileSdkVersion")) {
+            p.android.compileSdkVersion 35
+        }
     }
 }
 subprojects {
