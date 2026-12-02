@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_ink_orange">#A85D2A</color>
+    <color name="widget_ink">#1A1714</color>
+    <color name="widget_muted">#9E968C</color>
+    <color name="widget_divider">#EDE7DE</color>
+</resources>

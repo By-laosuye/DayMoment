@@ -1,0 +1,35 @@
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.buildDir = "../build"
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects { p ->
+    // AGP 8 要求每个 library 模块声明 namespace；老插件（如 isar_flutter_libs）
+    // 只写了 Manifest package，这里在评估后补上，避免破坏 :app 的插件初始化。
+    p.afterEvaluate {
+        if (p.extensions.findByName("android") != null &&
+            p.android.hasProperty("namespace") &&
+            (p.android.namespace == null || p.android.namespace.isEmpty())) {
+            def manifest = file("${p.projectDir}/src/main/AndroidManifest.xml")
+            def pkg = null
+            if (manifest.exists()) {
+                def matcher = (manifest.getText() =~ /package="([^"]+)"/)
+                if (matcher.find()) { pkg = matcher.group(1) }
+            }
+            p.android.namespace = pkg ?: "com.example.${p.name}"
+        }
+    }
+}
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

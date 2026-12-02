@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动背景：用户设计的 DayMoment 品牌图，居中裁剪铺满屏幕 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/splash_bg" />
+    </item>
+</layer-list>
