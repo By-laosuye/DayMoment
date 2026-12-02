@@ -254,7 +254,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
                     style: TextStyle(fontSize: 11.5, height: 1.5,
                       fontWeight: FontWeight.w600, color: AppColors.ink)),
                 const SizedBox(height: 4),
-                Text('目标${_buildLabel(value <= 0 ? 100 : value)}当天不再提醒（你已知道）',
+                const Text('目标当天不再提醒，避免重复打扰',
                     style: TextStyle(fontSize: 10.5, color: AppColors.inkMuted)),
               ]),
             ),
@@ -271,12 +271,16 @@ class _ReminderSheetState extends State<ReminderSheet> {
 
   String _previewText(int value, String timeStr) {
     if (value <= 0) return '请先输入目标数值，查看提醒安排';
+    final label = _buildLabel(value);
     if (_advanceDays <= 0) {
-      return '第 $value 天 $timeStr 提醒一次';
+      return '仅在$label当天 $timeStr 提醒一次';
     }
     final start = value - _advanceDays;
     final end = value - 1;
-    return '从第 $start 天开始，每天 $timeStr 提醒一次\n直到第 $end 天，共 $_advanceDays 次';
+    return '提前 $_advanceDays 天开始提醒：\n'
+        '第 $start 天起每天 $timeStr 各提醒一次，\n'
+        '直到第 $end 天，共 $_advanceDays 次；\n'
+        '$label当天不再提醒';
   }
 
   Widget _chip(String label, int days) {

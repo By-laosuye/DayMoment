@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:lunar/lunar.dart';
 import '../../core/theme/app_colors.dart';
@@ -75,6 +76,9 @@ class _CellData {
   }) : blank = false;
 }
 
+/// 年月选择面板当前页：无 / 年份 / 月份
+enum _PickerPanel { none, year, month }
+
 class _DateSheetState extends State<_DateSheet> {
   late bool _lunarMode;
   late DateTime _selected;
@@ -83,7 +87,7 @@ class _DateSheetState extends State<_DateSheet> {
   late int _lunarYear;
   late int _lunarMonth;
   late int _yearPageStart;
-  bool _showYears = false;
+  _PickerPanel _panel = _PickerPanel.none;
 
   /// 星期从「日」开始，与需求中的顺序一致
   static const List<String> _weekNames = ['日', '一', '二', '三', '四', '五', '六'];
@@ -235,9 +239,9 @@ class _DateSheetState extends State<_DateSheet> {
               _buildSelectedBar(),
               const SizedBox(height: 12),
               _buildNav(),
-              if (_showYears) ...[
+              if (_panel != _PickerPanel.none) ...[
                 const SizedBox(height: 8),
-                _buildYearPanel(),
+                _buildPickerPanel(),
               ] else ...[
                 const SizedBox(height: 6),
                 _buildWeekHeader(),
@@ -278,7 +282,7 @@ class _DateSheetState extends State<_DateSheet> {
           if (_lunarMode == lunar) return;
           setState(() {
             _lunarMode = lunar;
-            _showYears = false;
+            _panel = _PickerPanel.none;
             final l = Solar.fromDate(_selected).getLunar();
             _lunarYear = l.getYear();
             _lunarMonth = l.getMonth();
@@ -386,7 +390,10 @@ class _DateSheetState extends State<_DateSheet> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _showYears = !_showYears),
+              onTap: () => setState(() => _panel =
+                  _panel == _PickerPanel.none
+                      ? _PickerPanel.year
+                      : _PickerPanel.none),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -400,7 +407,9 @@ class _DateSheetState extends State<_DateSheet> {
                     ),
                     const SizedBox(width: 4),
                     Icon(
-                      _showYears ? Icons.expand_less : Icons.expand_more,
+                      _panel != _PickerPanel.none
+                          ? Icons.expand_less
+                          : Icons.expand_more,
                       size: 18,
                       color: AppColors.orangeDark,
                     ),
@@ -427,103 +436,221 @@ class _DateSheetState extends State<_DateSheet> {
         ),
       );
 
-  Widget _buildYearPanel() => Container(
+  Widget _buildPickerPanel() => Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         decoration: BoxDecoration(
           color: AppColors.paper2,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: _yearPageStart <= widget.firstDate.year
-                      ? null
-                      : () => setState(
-                          () => _yearPageStart -= _yearsPerPage),
-                ),
-                const Text('选择年份',
-                  style: TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700,
-                    color: AppColors.inkSub)),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: _yearPageStart + _yearsPerPage >= widget.lastDate.year
-                      ? null
-                      : () => setState(
-                          () => _yearPageStart += _yearsPerPage),
-                ),
-              ],
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: AppColors.segmentBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(children: [
+                _panelTab('年份', _PickerPanel.year),
+                _panelTab('月份', _PickerPanel.month),
+              ]),
             ),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 4,
-              crossAxisSpacing: 4,
-              childAspectRatio: 2.1,
-              children: List.generate(_yearsPerPage, (i) {
-                final y = _yearPageStart + i;
-                final active = _lunarMode ? y == _lunarYear : y == _year;
-                final enabled = y >= widget.firstDate.year &&
-                    y <= widget.lastDate.year;
-                return InkWell(
-                  onTap: enabled
-                      ? () => setState(() {
-                          final currentDay = _selected.day;
-                          if (_lunarMode) {
-                            final lunar =
-                                Solar.fromDate(_selected).getLunar();
-                            _selected = lunarOccurrence(
-                              _lunarMonth,
-                              lunar.getDay(),
-                              y,
-                            );
-                            final nextLunar =
-                                Solar.fromDate(_selected).getLunar();
-                            _lunarYear = nextLunar.getYear();
-                            _lunarMonth = nextLunar.getMonth();
-                          } else {
-                            final lastDay = DateTime(y, _month + 1, 0).day;
-                            final day = currentDay <= lastDay
-                                ? currentDay
-                                : lastDay;
-                            _year = y;
-                            _selected = DateTime(y, _month, day);
-                          }
-                          _showYears = false;
-                        })
-                      : null,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: active ? AppColors.orange : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '$y年',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                        color: !enabled
-                            ? AppColors.mutedOf(context)
-                            : active
-                                ? Colors.white
-                                : AppColors.inkOf(context),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
+            const SizedBox(height: 8),
+            if (_panel == _PickerPanel.year)
+              _buildYearGrid()
+            else
+              _buildMonthGrid(),
           ],
         ),
       );
+
+  Widget _panelTab(String label, _PickerPanel panel) {
+    final active = _panel == panel;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _panel = panel),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? AppColors.orange : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: active ? Colors.white : AppColors.inkSub,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildYearGrid() => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.chevron_left),
+                onPressed: _yearPageStart <= widget.firstDate.year
+                    ? null
+                    : () => setState(
+                        () => _yearPageStart -= _yearsPerPage),
+              ),
+              const Text('选择年份',
+                style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700,
+                  color: AppColors.inkSub)),
+              IconButton(
+                icon: const Icon(Icons.chevron_right),
+                onPressed: _yearPageStart + _yearsPerPage >= widget.lastDate.year
+                    ? null
+                    : () => setState(
+                        () => _yearPageStart += _yearsPerPage),
+              ),
+            ],
+          ),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 4,
+            crossAxisSpacing: 4,
+            childAspectRatio: 2.1,
+            children: List.generate(_yearsPerPage, (i) {
+              final y = _yearPageStart + i;
+              final active = _lunarMode ? y == _lunarYear : y == _year;
+              final enabled = y >= widget.firstDate.year &&
+                  y <= widget.lastDate.year;
+              return InkWell(
+                onTap: enabled
+                    ? () => setState(() {
+                        final currentDay = _selected.day;
+                        if (_lunarMode) {
+                          final lunar =
+                              Solar.fromDate(_selected).getLunar();
+                          _selected = lunarOccurrence(
+                            _lunarMonth,
+                            lunar.getDay(),
+                            y,
+                          );
+                          final nextLunar =
+                              Solar.fromDate(_selected).getLunar();
+                          _lunarYear = nextLunar.getYear();
+                          _lunarMonth = nextLunar.getMonth();
+                        } else {
+                          final lastDay = DateTime(y, _month + 1, 0).day;
+                          final day = currentDay <= lastDay
+                              ? currentDay
+                              : lastDay;
+                          _year = y;
+                          _selected = DateTime(y, _month, day);
+                        }
+                        _panel = _PickerPanel.none;
+                      })
+                    : null,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.orange : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$y年',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      color: !enabled
+                          ? AppColors.mutedOf(context)
+                          : active
+                              ? Colors.white
+                              : AppColors.inkOf(context),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      );
+
+  /// 月份选择网格：阳历 1~12 月；农历含闰月。
+  Widget _buildMonthGrid() {
+    final months = <(int month, String label)>[];
+    if (_lunarMode) {
+      final leap = LunarYear.fromYear(_lunarYear).getLeapMonth();
+      for (var m = 1; m <= 12; m++) {
+        final name = Lunar.fromYmd(_lunarYear, m, 1).getMonthInChinese();
+        months.add((m, '${name}月'));
+        if (leap == m) months.add((-m, '闰${name}月'));
+      }
+    } else {
+      for (var m = 1; m <= 12; m++) {
+        months.add((m, '$m月'));
+      }
+    }
+    final current = _lunarMode ? _lunarMonth : _month;
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 4,
+      crossAxisSpacing: 4,
+      childAspectRatio: 2.1,
+      children: [
+        for (final item in months)
+          InkWell(
+            onTap: () => setState(() {
+              final m = item.$1;
+              if (_lunarMode) {
+                final day = min(_selected.day, lunarMonthDays(_lunarYear, m));
+                final solar = Lunar.fromYmd(_lunarYear, m, day).getSolar();
+                _selected = DateTime(
+                  solar.getYear(), solar.getMonth(), solar.getDay());
+                _lunarMonth = m;
+              } else {
+                final day = min(_selected.day, DateTime(_year, m + 1, 0).day);
+                _month = m;
+                _selected = DateTime(_year, m, day);
+              }
+              _panel = _PickerPanel.none;
+            }),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: current == item.$1
+                    ? AppColors.orange
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                item.$2,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: current == item.$1
+                      ? FontWeight.w800
+                      : FontWeight.w600,
+                  color: current == item.$1
+                      ? Colors.white
+                      : AppColors.inkOf(context),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   Widget _buildWeekHeader() => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -551,10 +678,15 @@ class _DateSheetState extends State<_DateSheet> {
       );
 
   Widget _buildGrid(List<_CellData> cells) {
+    // 补足最后一行到 7 个格子，避免 Expanded 拉伸导致日期列错位
+    final padded = [...cells];
+    while (padded.length % 7 != 0) {
+      padded.add(const _CellData.blank());
+    }
     final rows = <Widget>[];
-    for (var i = 0; i < cells.length; i += 7) {
+    for (var i = 0; i < padded.length; i += 7) {
       rows.add(Row(
-        children: cells
+        children: padded
             .skip(i)
             .take(7)
             .map((c) => Expanded(child: _buildCell(c)))

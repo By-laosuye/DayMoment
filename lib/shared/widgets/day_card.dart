@@ -1,13 +1,15 @@
 import 'dart:io' as io;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/models/day_event.dart';
+import '../../providers/settings_providers.dart';
 import 'big_number.dart';
 
 /// 纪念日卡片：card=大图卡片模式，list=简洁列表模式。
-class DayCard extends StatelessWidget {
+class DayCard extends ConsumerWidget {
   final DayEvent event;
   final bool listMode;
   final bool primary;
@@ -29,11 +31,14 @@ class DayCard extends StatelessWidget {
       };
 
   @override
-  Widget build(BuildContext context) => listMode
-      ? _listCard(context)
-      : _bigCard(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showLunar = ref.watch(showLunarProvider);
+    return listMode
+        ? _listCard(context, showLunar)
+        : _bigCard(context, showLunar);
+  }
 
-  Widget _bigCard(BuildContext context) {
+  Widget _bigCard(BuildContext context, bool showLunar) {
     final bg = event.bgImagePath;
     final days = displayDays(event);
     final isCountdown = event.type == EventType.countdown;
@@ -100,7 +105,7 @@ class DayCard extends StatelessWidget {
                           color: AppColors.primarySoft,
                           borderRadius: BorderRadius.circular(AppShadows.pill),
                         ),
-                        child: Text(eventDateText(event),
+                        child: Text(eventDateText(event, showLunar: showLunar),
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -131,7 +136,7 @@ class DayCard extends StatelessWidget {
     );
   }
 
-  Widget _listCard(BuildContext context) {
+  Widget _listCard(BuildContext context, bool showLunar) {
     final days = displayDays(event);
     final bg = event.bgImagePath;
     return Container(
@@ -185,7 +190,7 @@ class DayCard extends StatelessWidget {
                           maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ]),
                       const SizedBox(height: 5),
-                      Text(eventDateText(event),
+                      Text(eventDateText(event, showLunar: showLunar),
                           style: TextStyle(fontSize: 11,
                             color: AppColors.mutedOf(context))),
                     ],

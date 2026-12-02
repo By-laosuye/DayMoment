@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/settings/settings_store.dart';
+import '../../providers/event_providers.dart';
+import '../../providers/service_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../shared/widgets/wood_background.dart';
 
@@ -12,9 +14,11 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(settingsStoreProvider);
-    // 直接 watch 这两个 provider，切换后显示值能实时同步（invalidate 时一并刷新）
+    // 直接 watch 这几个 provider，切换后显示值能实时同步（invalidate 时一并刷新）
     final bgStyle = ref.watch(bgStyleProvider);
     final fontScale = ref.watch(fontScaleProvider);
+    final notify = ref.watch(notifyProvider);
+    final showLunar = ref.watch(showLunarProvider);
     return Scaffold(
       body: WoodBackground(
         child: SafeArea(
@@ -46,11 +50,37 @@ class SettingsPage extends ConsumerWidget {
                       _groupCard(context, [
                         _SectionLabel('偏好设置'),
                         _row(Icons.notifications_outlined, '通知提醒', null,
-                          toggle: store.notify,
-                          onToggle: (v) => store.setNotify(v)),
+                          toggle: notify,
+                          onToggle: (v) async {
+                            await store.setNotify(v);
+                            ref.invalidate(notifyProvider);
+                            final notifications =
+                                ref.read(notificationServiceProvider);
+                            if (!v) {
+                              await notifications.cancelAll();
+                            } else {
+                              final events =
+                                  await ref.read(repositoryProvider).getAll();
+                              await notifications.rescheduleAll(
+                                  events: events, enabled: true);
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(v
+                                      ? '已开启提醒，现有纪念日已恢复通知'
+                                      : '已关闭全部提醒'),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          }),
                         _row(Icons.calendar_today_outlined, '农历显示', null,
-                          toggle: store.showLunar,
-                          onToggle: (v) => store.setShowLunar(v)),
+                          toggle: showLunar,
+                          onToggle: (v) async {
+                            await store.setShowLunar(v);
+                            ref.invalidate(showLunarProvider);
+                          }),
                         _row(Icons.date_range_outlined, '日期格式', store.dateFormat),
                         _row(Icons.text_fields_outlined, '字体大小', _fontLabel(fontScale),
                           onTap: () => _showFontSheet(context, ref, store)),
@@ -61,8 +91,8 @@ class SettingsPage extends ConsumerWidget {
                       // 分组二：组件与数据
                       _groupCard(context, [
                         _SectionLabel('组件与数据'),
-                        _row(Icons.widgets_outlined, '桌面小组件', '2×1 已添加'),
-                        _row(Icons.backup_outlined, '数据备份', '本地备份'),
+                        _row(Icons.widgets_outlined, '桌面小组件', '添加方式',
+                          onTap: () => _showWidgetTip(context)),
                       ]),
                       const SizedBox(height: 22),
                       // 关于按钮
@@ -200,11 +230,74 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  String _fontLabel(double scale) => switch (scale) {
-        <= 0.85 => '小',
-        >= 1.3 => '大',
-        _ => '标准',
-      };
+  /// 桌面小组件添加说明（原生已提供 2×1 / 4×2 两种尺寸）
+  void _showWidgetTip(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.sheet,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppShadows.cardRadius)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 48, height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(16)),
+              child: const Icon(Icons.widgets_outlined,
+                  size: 26, color: AppColors.orangeDark),
+            ),
+            const SizedBox(height: 12),
+            const Text('添加桌面小组件',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800,
+                    color: AppColors.ink)),
+            const SizedBox(height: 10),
+            const Text(
+              '1. 回到手机桌面，长按空白处\n'
+              '2. 选择「小组件 / 窗口小工具」\n'
+              '3. 找到 DayMoment，选择 2×1 或 4×2 尺寸\n'
+              '4. 拖到桌面即可，数据会自动同步',
+              style: TextStyle(fontSize: 12.5, height: 1.8,
+                  color: AppColors.inkSub),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity, height: 44,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => Navigator.pop(ctx),
+                  borderRadius: BorderRadius.circular(AppShadows.pill),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                          colors: [AppColors.cream, AppColors.orange]),
+                      borderRadius: BorderRadius.circular(AppShadows.pill),
+                      boxShadow: AppShadows.fab),
+                    child: const Text('知道了',
+                        style: TextStyle(fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// 四档字号：小 / 标准 / 大 / 超大（用区间判断，避免浮点相等问题）
+  String _fontLabel(double scale) {
+    if (scale <= 0.92) return '小';
+    if (scale <= 1.07) return '标准';
+    if (scale <= 1.22) return '大';
+    return '超大';
+  }
 
   /// 字体大小选择弹窗
   void _showFontSheet(BuildContext context, WidgetRef ref, SettingsStore store) {
@@ -394,10 +487,14 @@ class SettingsPage extends ConsumerWidget {
     if (toggle != null) {
       trailing = SizedBox(
         width: 44, height: 24,
-        child: Switch(
-          value: toggle,
-          onChanged: null,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        // 开关本身只负责显示；整行点击由外层 InkWell 处理，避免双重切换
+        child: IgnorePointer(
+          ignoring: true,
+          child: Switch(
+            value: toggle,
+            onChanged: (_) {},
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
         ),
       );
     } else {

@@ -18,6 +18,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
 final showLunarProvider = Provider<bool>(
   (ref) => ref.watch(settingsStoreProvider).showLunar);
 
+/// 通知提醒总开关：关闭后不安排任何本地通知
+final notifyProvider = Provider<bool>(
+  (ref) => ref.watch(settingsStoreProvider).notify);
+
 /// 字体缩放：1.0=标准
 final fontScaleProvider = Provider<double>(
   (ref) => ref.watch(settingsStoreProvider).fontScale);

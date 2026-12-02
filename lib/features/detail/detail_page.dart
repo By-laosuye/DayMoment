@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/models/day_event.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../services/share_service.dart';
 import '../../services/widget_bridge.dart';
 import '../../shared/widgets/big_number.dart';
@@ -29,6 +30,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
   @override
   Widget build(BuildContext context) {
     final events = ref.watch(sortedEventsProvider);
+    final showLunar = ref.watch(showLunarProvider);
     final index = events.indexWhere((e) => e.id == widget.id);
 
     if (index < 0) {
@@ -69,7 +71,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                     onPageChanged: (i) => context.go('/detail/${events[i].id}'),
                     itemBuilder: (_, i) => SingleChildScrollView(
                       padding: const EdgeInsets.only(bottom: 100),
-                      child: _buildEvent(context, events[i]),
+                      child: _buildEvent(context, events[i], showLunar),
                     ),
                   ),
                 ),
@@ -107,7 +109,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         ),
       );
 
-  Widget _buildEvent(BuildContext context, DayEvent event) {
+  Widget _buildEvent(BuildContext context, DayEvent event, bool showLunar) {
     final days = displayDays(event);
     final isCountdown = event.type == EventType.countdown;
     final label = isCountdown && days == 0 ? '就是今天' : '$days';
@@ -169,7 +171,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                       color: AppColors.primarySoft,
                       borderRadius: BorderRadius.circular(AppShadows.pill),
                     ),
-                    child: Text(eventDateText(event),
+                    child: Text(eventDateText(event, showLunar: showLunar),
                         style: const TextStyle(fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppColors.orangeDark)),
@@ -204,7 +206,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         ),
         child: Column(children: [
           _infoRow('日历类型', event.isLunar ? '农历 · 每年重复' : '阳历 · 每年重复'),
-          _infoRow('起始日期', eventDateText(event)),
+          _infoRow('起始日期', eventDateText(event, showLunar: showLunar)),
           _infoRow('计时方式', isCountdown ? '倒计时' : '正向计时'),
           _infoRow(
             '自定义提醒',

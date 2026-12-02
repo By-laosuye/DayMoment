@@ -87,8 +87,11 @@ String dayLabel(DayEvent e, {DateTime? now}) {
 }
 
 /// 阳历模式只返回公历文本；农历模式只返回农历文本。
-String eventDateText(DayEvent e) =>
-    e.isLunar ? toLunarText(e.targetDate) : solarFullText(e.targetDate);
+/// [showLunar]=false 时（设置里关闭「农历显示」）一律只显示公历。
+String eventDateText(DayEvent e, {bool showLunar = true}) {
+  if (!showLunar) return solarFullText(e.targetDate);
+  return e.isLunar ? toLunarText(e.targetDate) : solarFullText(e.targetDate);
+}
 
 /// 制定日期时的展示文本（编辑页、列表页共用）
 String eventDateShortText(DayEvent e) {

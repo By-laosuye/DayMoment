@@ -9,6 +9,7 @@ import '../../core/utils/lunar_utils.dart';
 import '../../data/models/day_event.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/service_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../services/widget_bridge.dart';
 import '../../shared/widgets/capsule_button.dart';
 import '../../shared/widgets/lunar_date_picker.dart';
@@ -141,7 +142,8 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
           for (var j = 0; j < maxAdvanceSlots; j++)
             notifications.cancel(id * 1000 + i * 100 + j),
       ]);
-      if (_remindEnabled) {
+      // 「通知提醒」总开关关闭时不安排任何提醒（旧的已取消）
+      if (_remindEnabled && ref.read(notifyProvider)) {
         for (var i = 0; i < _milestones.length && i < maxMilestoneSlots; i++) {
           final m = _milestones[i];
           if (!m.enabled) continue;

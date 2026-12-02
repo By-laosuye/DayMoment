@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../core/constants.dart';
+import '../data/models/day_event.dart';
 
 class NotificationService {
   NotificationService._();
@@ -132,4 +133,36 @@ class NotificationService {
 
   Future<void> cancel(int id) => _plugin.cancel(id);
   Future<void> cancelAll() => _plugin.cancelAll();
+
+  /// 根据「通知提醒」开关与现有纪念日，整体重建通知安排。
+  /// 关闭时清空全部提醒；开启时按每个事件的里程碑重新安排。
+  Future<void> rescheduleAll({
+    required List<DayEvent> events,
+    required bool enabled,
+  }) async {
+    await cancelAll();
+    if (!enabled) return;
+    const maxMilestoneSlots = 10;
+    const maxAdvanceSlots = 20;
+    for (final event in events) {
+      final milestones = event.milestones;
+      for (var i = 0; i < milestones.length && i < maxMilestoneSlots; i++) {
+        final m = milestones[i];
+        if (!m.enabled) continue;
+        final dates = m.reminderDates(event.targetDate);
+        if (dates.isEmpty) continue;
+        final ids = [
+          for (var j = 0; j < dates.length && j < maxAdvanceSlots; j++)
+            event.id * 1000 + i * 100 + j,
+        ];
+        await scheduleMilestone(
+          ids: ids,
+          title: event.title,
+          dates: dates.sublist(0, ids.length),
+          time: TimeOfDay(hour: m.hour ?? 8, minute: m.minute ?? 0),
+          label: m.label.isEmpty ? m.describe() : m.label,
+        );
+      }
+    }
+  }
 }
