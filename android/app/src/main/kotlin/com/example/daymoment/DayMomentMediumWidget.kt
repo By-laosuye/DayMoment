@@ -10,9 +10,9 @@ class DayMomentMediumWidget : AppWidgetProvider() {
     override fun onUpdate(
         context: Context, manager: AppWidgetManager, ids: IntArray
     ) {
-        val events = WidgetBase.loadEvents(context)
+        val upcoming = WidgetBase.loadUpcoming(context)
         for (id in ids) {
-            val views = WidgetBase.buildViews(context, R.layout.widget_4x2, events)
+            val views = WidgetBase.buildUpcomingViews(context, upcoming)
             views.setOnClickPendingIntent(
                 R.id.widget_root, OpenAppPendingIntent.get(context, id)
             )
@@ -22,7 +22,9 @@ class DayMomentMediumWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == Intent.ACTION_DATE_CHANGED) {
+        if (intent.action == Intent.ACTION_DATE_CHANGED ||
+            intent.action == Intent.ACTION_TIME_CHANGED
+        ) {
             val mgr = AppWidgetManager.getInstance(context)
             onUpdate(
                 context, mgr,

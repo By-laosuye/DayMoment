@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/settings/settings_store.dart';
 import '../../providers/event_providers.dart';
@@ -56,31 +57,43 @@ class SettingsPage extends ConsumerWidget {
                             ref.invalidate(notifyProvider);
                             final notifications =
                                 ref.read(notificationServiceProvider);
+                            late final String message;
                             if (!v) {
+                              final before = await notifications.pendingCount();
                               await notifications.cancelAll();
+                              message = before > 0
+                                  ? '已关闭提醒，取消了 $before 条待触发通知'
+                                  : '已关闭提醒（当前没有待触发通知）';
                             } else {
                               final events =
                                   await ref.read(repositoryProvider).getAll();
-                              await notifications.rescheduleAll(
+                              final count = await notifications.rescheduleAll(
                                   events: events, enabled: true);
+                              message = count > 0
+                                  ? '已开启提醒，为现有纪念日安排了 $count 条通知'
+                                  : '已开启提醒，但当前没有可安排的通知（请检查提醒节点日期是否在未来）';
                             }
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(v
-                                      ? '已开启提醒，现有纪念日已恢复通知'
-                                      : '已关闭全部提醒'),
-                                  duration: const Duration(seconds: 2),
+                                  content: Text(message),
+                                  duration: const Duration(seconds: 3),
                                 ),
                               );
                             }
-                          }),
+                          },
+                          subtitle: notify
+                              ? '已开启 · 按提醒节点推送'
+                              : '已关闭 · 不推送任何提醒'),
                         _row(Icons.calendar_today_outlined, '农历显示', null,
                           toggle: showLunar,
                           onToggle: (v) async {
                             await store.setShowLunar(v);
                             ref.invalidate(showLunarProvider);
-                          }),
+                          },
+                          subtitle: showLunar
+                              ? '日期显示公历 + 农历'
+                              : '仅显示公历'),
                         _row(Icons.date_range_outlined, '日期格式', store.dateFormat),
                         _row(Icons.text_fields_outlined, '字体大小', _fontLabel(fontScale),
                           onTap: () => _showFontSheet(context, ref, store)),
@@ -172,8 +185,8 @@ class SettingsPage extends ConsumerWidget {
               style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800,
                 color: AppColors.ink)),
             const SizedBox(height: 4),
-            const Text('版本 1.0.0',
-              style: TextStyle(fontSize: 11, color: AppColors.inkMuted)),
+            Text('版本 $appVersion ($appBuild)',
+              style: const TextStyle(fontSize: 11, color: AppColors.inkMuted)),
             const SizedBox(height: 14),
             const Text('把日子，翻成温柔的一页。',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
@@ -482,7 +495,8 @@ class SettingsPage extends ConsumerWidget {
       );
 
   Widget _row(IconData icon, String label, String? value,
-      {VoidCallback? onTap, bool? toggle, ValueChanged<bool>? onToggle}) {
+      {VoidCallback? onTap, bool? toggle, ValueChanged<bool>? onToggle,
+      String? subtitle}) {
     Widget trailing;
     if (toggle != null) {
       trailing = SizedBox(
@@ -518,9 +532,20 @@ class SettingsPage extends ConsumerWidget {
             child: Icon(icon, size: 16, color: AppColors.orangeDark),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Text(label, style: const TextStyle(
-            fontSize: 13.5, fontWeight: FontWeight.w600,
-            color: AppColors.ink))),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: const TextStyle(
+                fontSize: 13.5, fontWeight: FontWeight.w600,
+                color: AppColors.ink)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(
+                  fontSize: 10, color: AppColors.inkMuted)),
+              ],
+            ],
+          )),
           trailing,
         ]),
       ),

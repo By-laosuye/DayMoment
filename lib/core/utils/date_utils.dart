@@ -86,11 +86,24 @@ String dayLabel(DayEvent e, {DateTime? now}) {
   return d.toString();
 }
 
-/// 阳历模式只返回公历文本；农历模式只返回农历文本。
-/// [showLunar]=false 时（设置里关闭「农历显示」）一律只显示公历。
+/// 日期展示文本（详情页等宽处使用）：
+/// 开启「农历显示」时显示「公历 · 农历」双历，关闭时只显示公历。
+/// 这样无论事件本身是阳历还是农历，开关切换都有明显视觉变化。
 String eventDateText(DayEvent e, {bool showLunar = true}) {
-  if (!showLunar) return solarFullText(e.targetDate);
-  return e.isLunar ? toLunarText(e.targetDate) : solarFullText(e.targetDate);
+  final d = e.targetDate;
+  final solar = '${d.year}年${d.month}月${d.day}日 星期${weekdayCn(d.weekday)}';
+  if (!showLunar) return solar;
+  final lunar = Solar.fromDate(d).getLunar();
+  return '$solar · 农历${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
+}
+
+/// 卡片紧凑版：空间有限，用「月日 · 农历月日」，关闭时只显示「月日」。
+String eventDateTextCompact(DayEvent e, {bool showLunar = true}) {
+  final d = e.targetDate;
+  final solar = '${d.month}月${d.day}日';
+  if (!showLunar) return solar;
+  final lunar = Solar.fromDate(d).getLunar();
+  return '$solar · ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
 }
 
 /// 制定日期时的展示文本（编辑页、列表页共用）

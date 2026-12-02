@@ -167,6 +167,9 @@ class DayEvent {
   late bool pinned;
   late int createdAt;
 
+  /// 是否展示在桌面小组件（全局最多一个，保存时互斥处理）
+  bool showInWidget = false;
+
   String? note;
 
   /// 该纪念日卡片单独使用的背景图（替换原「附加照片」）

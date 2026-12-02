@@ -53,23 +53,28 @@ const DayEventSchema = CollectionSchema(
       type: IsarType.byte,
       enumMap: _DayEventrepeatEnumValueMap,
     ),
-    r'targetDate': PropertySchema(
+    r'showInWidget': PropertySchema(
       id: 7,
+      name: r'showInWidget',
+      type: IsarType.bool,
+    ),
+    r'targetDate': PropertySchema(
+      id: 8,
       name: r'targetDate',
       type: IsarType.dateTime,
     ),
     r'templateId': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'templateId',
       type: IsarType.string,
     ),
     r'title': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'title',
       type: IsarType.string,
     ),
     r'type': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'type',
       type: IsarType.byte,
       enumMap: _DayEventtypeEnumValueMap,
@@ -126,10 +131,11 @@ void _dayEventSerialize(
   writer.writeString(offsets[4], object.note);
   writer.writeBool(offsets[5], object.pinned);
   writer.writeByte(offsets[6], object.repeat.index);
-  writer.writeDateTime(offsets[7], object.targetDate);
-  writer.writeString(offsets[8], object.templateId);
-  writer.writeString(offsets[9], object.title);
-  writer.writeByte(offsets[10], object.type.index);
+  writer.writeBool(offsets[7], object.showInWidget);
+  writer.writeDateTime(offsets[8], object.targetDate);
+  writer.writeString(offsets[9], object.templateId);
+  writer.writeString(offsets[10], object.title);
+  writer.writeByte(offsets[11], object.type.index);
 }
 
 DayEvent _dayEventDeserialize(
@@ -149,10 +155,11 @@ DayEvent _dayEventDeserialize(
   object.repeat =
       _DayEventrepeatValueEnumMap[reader.readByteOrNull(offsets[6])] ??
           RepeatMode.yearly;
-  object.targetDate = reader.readDateTime(offsets[7]);
-  object.templateId = reader.readString(offsets[8]);
-  object.title = reader.readString(offsets[9]);
-  object.type = _DayEventtypeValueEnumMap[reader.readByteOrNull(offsets[10])] ??
+  object.showInWidget = reader.readBool(offsets[7]);
+  object.targetDate = reader.readDateTime(offsets[8]);
+  object.templateId = reader.readString(offsets[9]);
+  object.title = reader.readString(offsets[10]);
+  object.type = _DayEventtypeValueEnumMap[reader.readByteOrNull(offsets[11])] ??
       EventType.countUp;
   return object;
 }
@@ -180,12 +187,14 @@ P _dayEventDeserializeProp<P>(
       return (_DayEventrepeatValueEnumMap[reader.readByteOrNull(offset)] ??
           RepeatMode.yearly) as P;
     case 7:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 9:
       return (reader.readString(offset)) as P;
     case 10:
+      return (reader.readString(offset)) as P;
+    case 11:
       return (_DayEventtypeValueEnumMap[reader.readByteOrNull(offset)] ??
           EventType.countUp) as P;
     default:
@@ -910,6 +919,16 @@ extension DayEventQueryFilter
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QAfterFilterCondition> showInWidgetEqualTo(
+      bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'showInWidget',
+        value: value,
+      ));
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QAfterFilterCondition> targetDateEqualTo(
       DateTime value) {
     return QueryBuilder.apply(this, (query) {
@@ -1369,6 +1388,18 @@ extension DayEventQuerySortBy on QueryBuilder<DayEvent, DayEvent, QSortBy> {
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> sortByShowInWidget() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'showInWidget', Sort.asc);
+    });
+  }
+
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> sortByShowInWidgetDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'showInWidget', Sort.desc);
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QAfterSortBy> sortByTargetDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'targetDate', Sort.asc);
@@ -1516,6 +1547,18 @@ extension DayEventQuerySortThenBy
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> thenByShowInWidget() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'showInWidget', Sort.asc);
+    });
+  }
+
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> thenByShowInWidgetDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'showInWidget', Sort.desc);
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QAfterSortBy> thenByTargetDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'targetDate', Sort.asc);
@@ -1613,6 +1656,12 @@ extension DayEventQueryWhereDistinct
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QDistinct> distinctByShowInWidget() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'showInWidget');
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QDistinct> distinctByTargetDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'targetDate');
@@ -1687,6 +1736,12 @@ extension DayEventQueryProperty
   QueryBuilder<DayEvent, RepeatMode, QQueryOperations> repeatProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'repeat');
+    });
+  }
+
+  QueryBuilder<DayEvent, bool, QQueryOperations> showInWidgetProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'showInWidget');
     });
   }
 

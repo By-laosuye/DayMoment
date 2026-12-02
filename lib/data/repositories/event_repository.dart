@@ -17,8 +17,20 @@ class EventRepository {
 
   Future<List<DayEvent>> getAll() => _isar.dayEvents.where().findAll();
 
-  Future<int> save(DayEvent event) =>
-      _isar.writeTxn(() => _isar.dayEvents.put(event));
+  /// 保存事件。若该事件标记 showInWidget，则先清除其他事件的展示标记，
+  /// 保证桌面小组件全局最多只展示一个。
+  Future<int> save(DayEvent event) => _isar.writeTxn(() async {
+        if (event.showInWidget) {
+          final all = await _isar.dayEvents.where().findAll();
+          for (final e in all) {
+            if (e.id != event.id && e.showInWidget) {
+              e.showInWidget = false;
+              await _isar.dayEvents.put(e);
+            }
+          }
+        }
+        return _isar.dayEvents.put(event);
+      });
 
   Future<bool> delete(int id) =>
       _isar.writeTxn(() => _isar.dayEvents.delete(id));

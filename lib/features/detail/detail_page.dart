@@ -286,6 +286,10 @@ class _DetailPageState extends ConsumerState<DetailPage> {
             label: event.pinned ? '取消置顶' : '置顶',
             onTap: () async {
               await ref.read(repositoryProvider).pin(event.id, !event.pinned);
+              // 置顶会影响组件排序，同步给原生组件
+              try {
+                await ref.read(widgetSyncProvider)(ref);
+              } catch (_) {}
               if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
             }),
           _sheetItem(icon: Icons.delete_outline, label: '删除', danger: true,

@@ -36,6 +36,7 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
   String? _bgPath;
   bool _remindEnabled = false;
   bool _pinned = false;
+  bool _showInWidget = false;
   List<Milestone> _milestones = defaultMilestones();
 
   bool get _editing => widget.eventId != null;
@@ -54,6 +55,7 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
         _isLunar = event.isLunar;
         _bgPath = event.bgImagePath;
         _pinned = event.pinned;
+        _showInWidget = event.showInWidget;
         _milestones = event.milestones;
         _remindEnabled = _milestones.isNotEmpty;
       }
@@ -121,6 +123,7 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
       ..note = _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim()
       ..bgImagePath = _bgPath
       ..pinned = _pinned
+      ..showInWidget = _showInWidget
       ..milestones = _remindEnabled ? _milestones : <Milestone>[];
 
     final repo = ref.read(repositoryProvider);
@@ -306,6 +309,33 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
                     ),
                     const SizedBox(height: 2),
                     Text('置顶后会在首页最前面显示',
+                        style: TextStyle(fontSize: 11,
+                          color: AppColors.mutedOf(context))),
+                  ]),
+                  const SizedBox(height: 14),
+                  // 桌面组件展示选项（全局最多一个）
+                  _panel(children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(children: [
+                          Icon(Icons.widgets_rounded, size: 20,
+                              color: AppColors.orangeDark),
+                          const SizedBox(width: 8),
+                          const _GroupLabel('展示在桌面组件'),
+                        ]),
+                        SizedBox(
+                          width: 46, height: 26,
+                          child: Switch(
+                            value: _showInWidget,
+                            onChanged: (v) => setState(() => _showInWidget = v),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text('开启后该日子会显示在桌面小组件（同时只能展示一个，'
+                        '开启新的会自动替换旧的）',
                         style: TextStyle(fontSize: 11,
                           color: AppColors.mutedOf(context))),
                   ]),

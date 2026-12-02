@@ -39,8 +39,8 @@
 
         <receiver
             android:name=".DayMomentSmallWidget"
-            android:exported="false"
-            android:label="DayMoment 小组件 2×1">
+            android:exported="true"
+            android:label="DayMoment 小组件 2×2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
@@ -48,13 +48,13 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_2x1_info" />
+                android:resource="@xml/widget_1x1_info" />
         </receiver>
 
         <receiver
             android:name=".DayMomentMediumWidget"
-            android:exported="false"
-            android:label="DayMoment 小组件 4×2">
+            android:exported="true"
+            android:label="DayMoment 小组件 4×2 即将到来">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />

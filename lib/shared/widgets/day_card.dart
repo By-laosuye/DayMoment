@@ -105,7 +105,7 @@ class DayCard extends ConsumerWidget {
                           color: AppColors.primarySoft,
                           borderRadius: BorderRadius.circular(AppShadows.pill),
                         ),
-                        child: Text(eventDateText(event, showLunar: showLunar),
+                        child: Text(eventDateTextCompact(event, showLunar: showLunar),
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -190,7 +190,7 @@ class DayCard extends ConsumerWidget {
                           maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ]),
                       const SizedBox(height: 5),
-                      Text(eventDateText(event, showLunar: showLunar),
+                      Text(eventDateTextCompact(event, showLunar: showLunar),
                           style: TextStyle(fontSize: 11,
                             color: AppColors.mutedOf(context))),
                     ],

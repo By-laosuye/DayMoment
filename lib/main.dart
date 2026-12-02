@@ -11,6 +11,7 @@ import 'data/settings/settings_store.dart';
 import 'providers/event_providers.dart';
 import 'providers/settings_providers.dart';
 import 'services/notification_service.dart';
+import 'services/widget_bridge.dart';
 import 'shared/widgets/splash_screen.dart';
 
 Future<void> main() async {
@@ -23,6 +24,15 @@ Future<void> main() async {
   final store = SettingsStore(prefs);
 
   await NotificationService.instance.init();
+
+  // App 启动时先把已有数据同步给桌面小组件，
+  // 这样用户添加组件时能立刻看到数据，而不是一直显示空占位。
+  try {
+    final initialEvents = await isar.dayEvents.where().findAll();
+    await WidgetBridge.syncEvents(initialEvents);
+  } catch (_) {
+    // 同步失败不影响 App 正常启动
+  }
 
   runApp(ProviderScope(
     overrides: [

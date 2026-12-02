@@ -10,9 +10,9 @@ class DayMomentSmallWidget : AppWidgetProvider() {
     override fun onUpdate(
         context: Context, manager: AppWidgetManager, ids: IntArray
     ) {
-        val events = WidgetBase.loadEvents(context)
+        val one = WidgetBase.loadOne(context)
         for (id in ids) {
-            val views = WidgetBase.buildViews(context, R.layout.widget_2x1, events)
+            val views = WidgetBase.buildOneViews(context, one)
             views.setOnClickPendingIntent(
                 R.id.widget_root, OpenAppPendingIntent.get(context, id)
             )

@@ -1,77 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@drawable/widget_bg"
-    android:padding="16dp">
+    android:layout_height="match_parent">
 
+    <!-- 4x2：固定 2:1 横向卡片居中，与桌面格子形状无关 -->
     <LinearLayout
-        android:id="@+id/widget_content"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:layout_width="250dp"
+        android:layout_height="125dp"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:background="@drawable/widget_bg">
 
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/orange_pill"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:textColor="@color/widget_ink_orange"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+        <!-- 顶部暖橙渐变条 -->
+        <LinearLayout
+            android:id="@+id/widget_topbar"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/widget_topbar"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp">
 
-        <TextView
-            android:id="@+id/widget_number"
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="即将到来"
+                android:textColor="@color/widget_on_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/widget_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/widget_on_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 3 行列表 -->
+        <LinearLayout
+            android:id="@+id/widget_list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <LinearLayout
+                android:id="@+id/widget_row1"
+                android:layout_width="match_parent"
+                android:layout_height="29dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView android:id="@+id/rank1" android:layout_width="16dp" android:layout_height="16dp" android:gravity="center" android:textColor="#C4702F" android:textSize="9sp" android:textStyle="bold" android:background="@drawable/widget_badge_ms" />
+                <TextView android:id="@+id/name1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp" android:textColor="#3A2B20" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/badge_ms1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#C4702F" android:textSize="8sp" android:textStyle="bold" android:background="@drawable/widget_badge_ms" android:visibility="gone" />
+                <TextView android:id="@+id/badge_cd1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#8A6E52" android:textSize="8sp" android:textStyle="bold" android:background="@drawable/widget_badge_cd" android:visibility="gone" />
+                <TextView android:id="@+id/date1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:textColor="#A08D7C" android:textSize="9sp" />
+                <TextView android:id="@+id/num1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:minWidth="22dp" android:gravity="end" android:textColor="#C4702F" android:textSize="18sp" android:textStyle="bold" android:fontFamily="sans-serif-black" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="天" android:textColor="#A08D7C" android:textSize="9sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/widget_div1" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EFE2D0" />
+
+            <LinearLayout
+                android:id="@+id/widget_row2"
+                android:layout_width="match_parent"
+                android:layout_height="29dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView android:id="@+id/rank2" android:layout_width="16dp" android:layout_height="16dp" android:gravity="center" android:textColor="#C4702F" android:textSize="9sp" android:textStyle="bold" android:background="@drawable/widget_badge_ms" />
+                <TextView android:id="@+id/name2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp" android:textColor="#3A2B20" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/badge_ms2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#C4702F" android:textSize="8sp" android:textStyle="bold" android:background="@drawable/widget_badge_ms" android:visibility="gone" />
+                <TextView android:id="@+id/badge_cd2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#8A6E52" android:textSize="8sp" android:textStyle="bold" android:background="@drawable/widget_badge_cd" android:visibility="gone" />
+                <TextView android:id="@+id/date2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:textColor="#A08D7C" android:textSize="9sp" />
+                <TextView android:id="@+id/num2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:minWidth="22dp" android:gravity="end" android:textColor="#C4702F" android:textSize="18sp" android:textStyle="bold" android:fontFamily="sans-serif-black" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="天" android:textColor="#A08D7C" android:textSize="9sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/widget_div2" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EFE2D0" />
+
+            <LinearLayout
+                android:id="@+id/widget_row3"
+                android:layout_width="match_parent"
+                android:layout_height="29dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView android:id="@+id/rank3" android:layout_width="16dp" android:layout_height="16dp" android:gravity="center" android:textColor="#C4702F" android:textSize="9sp" android:textStyle="bold" android:background="@drawable/widget_badge_ms" />
+                <TextView android:id="@+id/name3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp" android:textColor="#3A2B20" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/badge_ms3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#C4702F" android:textSize="8sp" android:textStyle="bold" android:background="@drawable/widget_badge_ms" android:visibility="gone" />
+                <TextView android:id="@+id/badge_cd3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#8A6E52" android:textSize="8sp" android:textStyle="bold" android:background="@drawable/widget_badge_cd" android:visibility="gone" />
+                <TextView android:id="@+id/date3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:textColor="#A08D7C" android:textSize="9sp" />
+                <TextView android:id="@+id/num3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:minWidth="22dp" android:gravity="end" android:textColor="#C4702F" android:textSize="18sp" android:textStyle="bold" android:fontFamily="sans-serif-black" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="天" android:textColor="#A08D7C" android:textSize="9sp" android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:gravity="center"
-            android:fontFamily="sans-serif-black"
-            android:textColor="@color/widget_ink"
-            android:textSize="76sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:textColor="@color/widget_ink"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="10dp"
-            android:background="@color/widget_divider" />
-
-        <TextView
-            android:id="@+id/widget_start"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="10dp"
-            android:drawableEnd="@drawable/ic_heart_orange"
-            android:drawablePadding="6dp"
+            android:text="暂无即将到来的日子"
             android:textColor="@color/widget_muted"
-            android:textSize="11sp"
-            android:maxLines="1" />
+            android:textSize="12sp"
+            android:visibility="gone" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_empty"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:text="点击添加日子"
-        android:textColor="@color/widget_muted"
-        android:textSize="12sp"
-        android:visibility="gone" />
-</LinearLayout>
+</FrameLayout>

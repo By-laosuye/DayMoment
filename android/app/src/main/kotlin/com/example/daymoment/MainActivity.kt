@@ -18,10 +18,12 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "updateWidgetData" -> {
-                    val events = call.argument<String>("events") ?: "[]"
+                    val one = call.argument<String>("one") ?: "{}"
+                    val upcoming = call.argument<String>("upcoming") ?: "[]"
                     getSharedPreferences("widget_prefs", MODE_PRIVATE)
                         .edit()
-                        .putString("events", events)
+                        .putString("widget_one", one)
+                        .putString("widget_upcoming", upcoming)
                         .apply()
 
                     val mgr = AppWidgetManager.getInstance(this)

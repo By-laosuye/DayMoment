@@ -90,7 +90,8 @@ class NotificationService {
 
   /// 自定义提醒节点：支持提前 N 天每天提醒（多个通知）。
   /// [ids] 与 [dates] 一一对应，每个日期一个通知 ID。
-  Future<void> scheduleMilestone({
+  /// 返回实际安排成功的通知条数（过去日期会被跳过）。
+  Future<int> scheduleMilestone({
     required List<int> ids,
     required String title,
     required List<DateTime> dates,
@@ -104,6 +105,7 @@ class NotificationService {
       priority: Priority.high,
     );
     final now = tz.TZDateTime.now(tz.local);
+    var scheduledCount = 0;
     for (var i = 0; i < dates.length && i < ids.length; i++) {
       final d = dates[i];
       final scheduled = tz.TZDateTime(
@@ -123,27 +125,38 @@ class NotificationService {
           );
       try {
         await fire(AndroidScheduleMode.exactAllowWhileIdle);
+        scheduledCount++;
       } catch (_) {
         try {
           await fire(AndroidScheduleMode.inexactAllowWhileIdle);
+          scheduledCount++;
         } catch (_) {}
       }
     }
+    return scheduledCount;
   }
 
   Future<void> cancel(int id) => _plugin.cancel(id);
   Future<void> cancelAll() => _plugin.cancelAll();
 
+  /// 当前已安排（待触发）的通知条数，供设置页展示开关效果。
+  Future<int> pendingCount() async {
+    final pending = await _plugin.pendingNotificationRequests();
+    return pending.length;
+  }
+
   /// 根据「通知提醒」开关与现有纪念日，整体重建通知安排。
   /// 关闭时清空全部提醒；开启时按每个事件的里程碑重新安排。
-  Future<void> rescheduleAll({
+  /// 返回实际安排的通知条数。
+  Future<int> rescheduleAll({
     required List<DayEvent> events,
     required bool enabled,
   }) async {
     await cancelAll();
-    if (!enabled) return;
+    if (!enabled) return 0;
     const maxMilestoneSlots = 10;
     const maxAdvanceSlots = 20;
+    var total = 0;
     for (final event in events) {
       final milestones = event.milestones;
       for (var i = 0; i < milestones.length && i < maxMilestoneSlots; i++) {
@@ -155,7 +168,7 @@ class NotificationService {
           for (var j = 0; j < dates.length && j < maxAdvanceSlots; j++)
             event.id * 1000 + i * 100 + j,
         ];
-        await scheduleMilestone(
+        total += await scheduleMilestone(
           ids: ids,
           title: event.title,
           dates: dates.sublist(0, ids.length),
@@ -164,5 +177,6 @@ class NotificationService {
         );
       }
     }
+    return total;
   }
 }
