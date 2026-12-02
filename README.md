@@ -66,10 +66,25 @@ flutter build apk --release
 
 ### 签名与升级
 
-- 当前 release 构建使用 Flutter 默认的 **debug 签名**（`signingConfigs.debug`），可直接覆盖安装，应用数据（Isar 数据库、SharedPreferences 设置）**完整保留**。
-- 正式上架前请生成自有密钥，并配置 `android/key.properties` + `build.gradle` 签名（两者均已加入 `.gitignore`）。
-- **注意**：一旦更换签名，Android 将拒绝覆盖安装，必须先卸载，本地数据会丢失。请在换签名前备份或迁移数据。
+- 本项目使用**自有正式签名**（`android/key.properties` + `android/app/daymoment-release.jks`，两者已加入 `.gitignore`，不会上传）。签名主体为 `CN=laosuye`。
+- 换用正式签名后，与旧 debug 版签名不同，Android 会拒绝覆盖安装——需先卸载旧版。**这同时会清空旧的 debug 测试数据**，正好从干净状态开始。
+- 后续每次升级只要继续用同一把密钥，即可直接覆盖安装，应用数据（Isar 数据库、SharedPreferences 设置）**完整保留**。
+- 请妥善保管 `daymoment-release.jks` 与密钥密码：**密钥丢失将无法为应用签名升级，泄露则他人可冒充你发布应用**。
 - 每次升级需递增 `pubspec.yaml` 的版本号（`1.0.0+1` 中的 `+1` 为 `versionCode`）。
+
+### 分包构建
+
+默认 `flutter build apk --release` 会打出包含 3 种 CPU 架构的通用包（约 90MB）。推荐按架构分包以减小体积：
+
+```bash
+flutter build apk --release --split-per-abi
+# 产物：
+#   app-armeabi-v7a-release.apk  (~51MB)
+#   app-arm64-v8a-release.apk    (~54MB，现代真机推荐)
+#   app-x86_64-release.apk       (~55MB，模拟器用)
+```
+
+真机安装时选 `arm64-v8a` 包即可。体积大头来自 Flutter 引擎原生库与 3 个中文字体（约 51MB），属正常现象。
 
 ---
 
@@ -134,4 +149,4 @@ assets/
 - 桌面小组件天数在跨零点后由 `ACTION_DATE_CHANGED` 广播触发重算。
 - 分享长图通过 `RepaintBoundary` 以 `pixelRatio 3.0` 截取导出卡片，非固定分辨率离屏画布。
 - 数据备份 / 导出导入尚未实现（计划中）。
-- 当前 release 使用 debug 签名，正式上架前需配置自有签名密钥。
+- release 包使用自有正式签名；请妥善保管密钥文件与密码，升级时保持签名一致。
