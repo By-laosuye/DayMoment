@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/date_utils.dart';
 import '../../core/utils/lunar_utils.dart';
 import '../../data/models/day_event.dart';
 import '../../providers/event_providers.dart';
@@ -33,6 +34,7 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
   DateTime _date = DateTime.now();
   bool _isCountUp = true;
   bool _isLunar = false;
+  bool _isBirthday = false;
   String? _bgPath;
   bool _remindEnabled = false;
   bool _pinned = false;
@@ -53,6 +55,7 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
         _date = event.targetDate;
         _isCountUp = event.type == EventType.countUp;
         _isLunar = event.isLunar;
+        _isBirthday = event.isBirthday;
         _bgPath = event.bgImagePath;
         _pinned = event.pinned;
         _showInWidget = event.showInWidget;
@@ -114,6 +117,63 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
     }
   }
 
+  /// 生日模式开关：只取月日为模板，按当前时间逐年循环。
+  /// 开启后强制倒计时，并显示今年对应的公历日期预览。
+  Widget _birthdaySwitch() {
+    final preview = _isBirthday
+        ? birthdayTargetDate(_date, _isLunar)
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(children: [
+              Icon(Icons.cake_rounded, size: 19, color: AppColors.orangeDark),
+              const SizedBox(width: 8),
+              const _GroupLabel('生日模式'),
+            ]),
+            SizedBox(
+              width: 46, height: 26,
+              child: Switch(
+                value: _isBirthday,
+                onChanged: (v) => setState(() {
+                  _isBirthday = v;
+                  if (v) _isCountUp = false;
+                }),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '只取月日，按当前年份自动换算，过了自动滚到明年',
+          style: TextStyle(fontSize: 11, color: AppColors.mutedOf(context)),
+        ),
+        if (_isBirthday && preview != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '今年对应阳历：${preview.year}年${preview.month}月${preview.day}日',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.orangeDark,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _save() async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
@@ -127,9 +187,11 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
     event
       ..title = title
       ..targetDate = _date
-      ..type = _isCountUp ? EventType.countUp : EventType.countdown
+      ..type = _isBirthday ? EventType.countdown
+          : (_isCountUp ? EventType.countUp : EventType.countdown)
       ..repeat = RepeatMode.yearly
       ..isLunar = _isLunar
+      ..isBirthday = _isBirthday
       ..createdAt = _existing?.createdAt ?? DateTime.now().millisecondsSinceEpoch
       ..note = _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim()
       ..bgImagePath = _bgPath
@@ -168,7 +230,10 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
           for (var i = 0; i < _milestones.length && i < maxMilestoneSlots; i++) {
             final m = _milestones[i];
             if (!m.enabled) continue;
-            final dates = m.reminderDates(_date);
+            final base = _isBirthday
+                ? currentTargetDate(event)
+                : _date;
+            final dates = m.reminderDates(base);
             if (dates.isEmpty) continue;
             final ids = [
               for (var j = 0; j < dates.length && j < maxAdvanceSlots; j++)
@@ -182,7 +247,8 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
               label: m.label.isEmpty ? m.describe() : m.label,
               bodies: m.reminderBodies(
                 title,
-                type: _isCountUp ? EventType.countUp : EventType.countdown,
+                type: _isBirthday ? EventType.countdown
+                    : (_isCountUp ? EventType.countUp : EventType.countdown),
               ),
             );
           }
@@ -265,7 +331,11 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
                     const _GroupLabel('计时方式'),
                     TypeSegment(
                       isCountUp: _isCountUp,
-                      onChanged: (v) => setState(() => _isCountUp = v),
+                      onChanged: (v) => setState(() {
+                        _isCountUp = v;
+                        // 生日模式只用于倒计时，切到正向计时时自动关闭
+                        if (v) _isBirthday = false;
+                      }),
                     ),
                   ]),
                   const SizedBox(height: 14),
@@ -285,6 +355,11 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
                     const SizedBox(height: 6),
                     UnderlineField(label: '日期', value: dateText,
                       onTap: _pickDate),
+                    // 生日模式只对倒计时有意义，正向计时不显示
+                    if (!_isCountUp) ...[
+                      const SizedBox(height: 14),
+                      _birthdaySwitch(),
+                    ],
                   ]),
                   const SizedBox(height: 14),
                   _panel(children: [

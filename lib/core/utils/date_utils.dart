@@ -27,37 +27,81 @@ DateTime lunarOccurrence(int lunarMonth, int lunarDay, int year) {
   return DateTime(solar.getYear(), solar.getMonth(), solar.getDay());
 }
 
+/// 根据出生日期（只取月日）与当前时间，算出今年或明年的实际目标日。
+/// 农历按农历月日逐年换算公历，阳历按公历月日滚动。
+DateTime birthdayTargetDate(DateTime base, bool isLunar, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  if (isLunar) {
+    final lunar = Solar.fromDate(base).getLunar();
+    final month = lunar.getMonth();
+    final day = lunar.getDay();
+    var target = lunarOccurrence(month, day, n.year);
+    if (target.isBefore(today)) target = lunarOccurrence(month, day, n.year + 1);
+    return target;
+  }
+  final month = base.month;
+  final day = base.day;
+  var target = DateTime(n.year, month, min(day, _daysInMonth(n.year, month)));
+  if (target.isBefore(today)) {
+    target = DateTime(
+      n.year + 1,
+      month,
+      min(day, _daysInMonth(n.year + 1, month)),
+    );
+  }
+  return target;
+}
+
+/// 计算事件在当前时间点实际对应的公历目标日。
+/// - 生日模式（[DayEvent.isBirthday]）：只取月日为模板，按当前年份换算，
+///   当天已过则自动滚到明年逐年循环。
+/// - 普通年度重复：沿用原有按年滚动逻辑。
+/// - 其它：返回原始 targetDate。
+DateTime currentTargetDate(DayEvent event, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final base = event.targetDate;
+
+  if (event.isBirthday) return birthdayTargetDate(base, event.isLunar, now: n);
+
+  if (event.repeat != RepeatMode.yearly) return base;
+
+  if (event.isLunar) {
+    final lunar = Solar.fromDate(base).getLunar();
+    final month = lunar.getMonth();
+    final day = lunar.getDay();
+    var target = lunarOccurrence(month, day, n.year);
+    if ((event.isBirthday || event.type == EventType.countdown) &&
+        target.isBefore(today)) {
+      target = lunarOccurrence(month, day, n.year + 1);
+    }
+    return target;
+  }
+
+  final month = base.month;
+  final day = base.day;
+  var target = DateTime(n.year, month, min(day, _daysInMonth(n.year, month)));
+  if ((event.isBirthday || event.type == EventType.countdown) &&
+      target.isBefore(today)) {
+    target = DateTime(
+      n.year + 1,
+      month,
+      min(day, _daysInMonth(n.year + 1, month)),
+    );
+  }
+  return target;
+}
+
 /// 计算卡片显示天数
 /// - 正向累计：当天算第 1 天
 /// - 倒计时：当天为 0（显示「就是今天」），剩余为 N
 /// - 阳历按年重复：按公历月日滚动
 /// - 农历按年重复：按农历月日重新换算当年公历日期
+/// - 生日模式：统一按 [currentTargetDate] 得到的动态目标日计算
 int displayDays(DayEvent event, {DateTime? now}) {
   final n = now ?? DateTime.now();
-  final today = DateTime(n.year, n.month, n.day);
-  var target = event.targetDate;
-
-  if (event.repeat == RepeatMode.yearly) {
-    if (event.isLunar) {
-      final lunar = Solar.fromDate(event.targetDate).getLunar();
-      target = lunarOccurrence(lunar.getMonth(), lunar.getDay(), n.year);
-      if (event.type == EventType.countdown && target.isBefore(today)) {
-        target = lunarOccurrence(lunar.getMonth(), lunar.getDay(), n.year + 1);
-      }
-    } else {
-      final month = event.targetDate.month;
-      final day = min(event.targetDate.day, _daysInMonth(n.year, month));
-      target = DateTime(n.year, month, day);
-      if (event.type == EventType.countdown && target.isBefore(today)) {
-        target = DateTime(
-          n.year + 1,
-          month,
-          min(event.targetDate.day, _daysInMonth(n.year + 1, month)),
-        );
-      }
-    }
-  }
-
+  final target = currentTargetDate(event, now: n);
   return event.type == EventType.countUp
       ? daysBetween(target, n) + 1
       : daysBetween(n, target);
@@ -87,19 +131,30 @@ String dayLabel(DayEvent e, {DateTime? now}) {
 }
 
 /// 日期展示文本（详情页等宽处使用）：
-/// 开启「农历显示」时显示「公历 · 农历」双历，关闭时只显示公历。
-/// 这样无论事件本身是阳历还是农历，开关切换都有明显视觉变化。
-String eventDateText(DayEvent e, {bool showLunar = true}) {
-  final d = e.targetDate;
+/// 只有农历事件才附加农历；阳历事件始终只显示公历+星期。
+/// 生日模式按 [currentTargetDate] 得到的动态目标日展示。
+String eventDateText(DayEvent e, {bool showLunar = true, DateTime? now}) {
+  final d = e.isBirthday ? currentTargetDate(e, now: now) : e.targetDate;
   final solar = '${d.year}年${d.month}月${d.day}日 星期${weekdayCn(d.weekday)}';
-  if (!showLunar) return solar;
+  if (!e.isLunar || !showLunar) return solar;
   final lunar = Solar.fromDate(d).getLunar();
   return '$solar · 农历${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
 }
 
 /// 卡片紧凑版日期：按事件自身历法展示完整日期，不再同时显示双历。
 /// 农历事件显示农历年月日，阳历事件显示公历年月日与星期。
-String eventDateTextCompact(DayEvent e, {bool showLunar = true}) {
+/// 生日模式改用动态目标日：阳历只显示阳历，农历显示农历+今年对应阳历。
+String eventDateTextCompact(DayEvent e, {bool showLunar = true, DateTime? now}) {
+  if (e.isBirthday) {
+    final d = currentTargetDate(e, now: now);
+    final solar = '${d.year}年${d.month}月${d.day}日 星期${weekdayCn(d.weekday)}';
+    if (e.isLunar && showLunar) {
+      final lunar = Solar.fromDate(d).getLunar();
+      return '农历${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}'
+          ' · 阳历 ${d.year}年${d.month}月${d.day}日';
+    }
+    return solar;
+  }
   final d = e.targetDate;
   if (e.isLunar) {
     final lunar = Solar.fromDate(d).getLunar();

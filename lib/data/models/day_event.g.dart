@@ -27,54 +27,59 @@ const DayEventSchema = CollectionSchema(
       name: r'createdAt',
       type: IsarType.long,
     ),
-    r'isLunar': PropertySchema(
+    r'isBirthday': PropertySchema(
       id: 2,
+      name: r'isBirthday',
+      type: IsarType.bool,
+    ),
+    r'isLunar': PropertySchema(
+      id: 3,
       name: r'isLunar',
       type: IsarType.bool,
     ),
     r'milestoneJson': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'milestoneJson',
       type: IsarType.string,
     ),
     r'note': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'note',
       type: IsarType.string,
     ),
     r'pinned': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'pinned',
       type: IsarType.bool,
     ),
     r'repeat': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'repeat',
       type: IsarType.byte,
       enumMap: _DayEventrepeatEnumValueMap,
     ),
     r'showInWidget': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'showInWidget',
       type: IsarType.bool,
     ),
     r'targetDate': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'targetDate',
       type: IsarType.dateTime,
     ),
     r'templateId': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'templateId',
       type: IsarType.string,
     ),
     r'title': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'title',
       type: IsarType.string,
     ),
     r'type': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'type',
       type: IsarType.byte,
       enumMap: _DayEventtypeEnumValueMap,
@@ -126,16 +131,17 @@ void _dayEventSerialize(
 ) {
   writer.writeString(offsets[0], object.bgImagePath);
   writer.writeLong(offsets[1], object.createdAt);
-  writer.writeBool(offsets[2], object.isLunar);
-  writer.writeString(offsets[3], object.milestoneJson);
-  writer.writeString(offsets[4], object.note);
-  writer.writeBool(offsets[5], object.pinned);
-  writer.writeByte(offsets[6], object.repeat.index);
-  writer.writeBool(offsets[7], object.showInWidget);
-  writer.writeDateTime(offsets[8], object.targetDate);
-  writer.writeString(offsets[9], object.templateId);
-  writer.writeString(offsets[10], object.title);
-  writer.writeByte(offsets[11], object.type.index);
+  writer.writeBool(offsets[2], object.isBirthday);
+  writer.writeBool(offsets[3], object.isLunar);
+  writer.writeString(offsets[4], object.milestoneJson);
+  writer.writeString(offsets[5], object.note);
+  writer.writeBool(offsets[6], object.pinned);
+  writer.writeByte(offsets[7], object.repeat.index);
+  writer.writeBool(offsets[8], object.showInWidget);
+  writer.writeDateTime(offsets[9], object.targetDate);
+  writer.writeString(offsets[10], object.templateId);
+  writer.writeString(offsets[11], object.title);
+  writer.writeByte(offsets[12], object.type.index);
 }
 
 DayEvent _dayEventDeserialize(
@@ -148,18 +154,19 @@ DayEvent _dayEventDeserialize(
   object.bgImagePath = reader.readStringOrNull(offsets[0]);
   object.createdAt = reader.readLong(offsets[1]);
   object.id = id;
-  object.isLunar = reader.readBool(offsets[2]);
-  object.milestoneJson = reader.readString(offsets[3]);
-  object.note = reader.readStringOrNull(offsets[4]);
-  object.pinned = reader.readBool(offsets[5]);
+  object.isBirthday = reader.readBool(offsets[2]);
+  object.isLunar = reader.readBool(offsets[3]);
+  object.milestoneJson = reader.readString(offsets[4]);
+  object.note = reader.readStringOrNull(offsets[5]);
+  object.pinned = reader.readBool(offsets[6]);
   object.repeat =
-      _DayEventrepeatValueEnumMap[reader.readByteOrNull(offsets[6])] ??
+      _DayEventrepeatValueEnumMap[reader.readByteOrNull(offsets[7])] ??
           RepeatMode.yearly;
-  object.showInWidget = reader.readBool(offsets[7]);
-  object.targetDate = reader.readDateTime(offsets[8]);
-  object.templateId = reader.readString(offsets[9]);
-  object.title = reader.readString(offsets[10]);
-  object.type = _DayEventtypeValueEnumMap[reader.readByteOrNull(offsets[11])] ??
+  object.showInWidget = reader.readBool(offsets[8]);
+  object.targetDate = reader.readDateTime(offsets[9]);
+  object.templateId = reader.readString(offsets[10]);
+  object.title = reader.readString(offsets[11]);
+  object.type = _DayEventtypeValueEnumMap[reader.readByteOrNull(offsets[12])] ??
       EventType.countUp;
   return object;
 }
@@ -178,23 +185,25 @@ P _dayEventDeserializeProp<P>(
     case 2:
       return (reader.readBool(offset)) as P;
     case 3:
-      return (reader.readString(offset)) as P;
-    case 4:
-      return (reader.readStringOrNull(offset)) as P;
-    case 5:
       return (reader.readBool(offset)) as P;
+    case 4:
+      return (reader.readString(offset)) as P;
+    case 5:
+      return (reader.readStringOrNull(offset)) as P;
     case 6:
+      return (reader.readBool(offset)) as P;
+    case 7:
       return (_DayEventrepeatValueEnumMap[reader.readByteOrNull(offset)] ??
           RepeatMode.yearly) as P;
-    case 7:
-      return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 9:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 10:
       return (reader.readString(offset)) as P;
     case 11:
+      return (reader.readString(offset)) as P;
+    case 12:
       return (_DayEventtypeValueEnumMap[reader.readByteOrNull(offset)] ??
           EventType.countUp) as P;
     default:
@@ -562,6 +571,16 @@ extension DayEventQueryFilter
         includeLower: includeLower,
         upper: upper,
         includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<DayEvent, DayEvent, QAfterFilterCondition> isBirthdayEqualTo(
+      bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'isBirthday',
+        value: value,
       ));
     });
   }
@@ -1328,6 +1347,18 @@ extension DayEventQuerySortBy on QueryBuilder<DayEvent, DayEvent, QSortBy> {
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> sortByIsBirthday() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isBirthday', Sort.asc);
+    });
+  }
+
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> sortByIsBirthdayDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isBirthday', Sort.desc);
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QAfterSortBy> sortByIsLunar() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isLunar', Sort.asc);
@@ -1487,6 +1518,18 @@ extension DayEventQuerySortThenBy
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> thenByIsBirthday() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isBirthday', Sort.asc);
+    });
+  }
+
+  QueryBuilder<DayEvent, DayEvent, QAfterSortBy> thenByIsBirthdayDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isBirthday', Sort.desc);
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QAfterSortBy> thenByIsLunar() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isLunar', Sort.asc);
@@ -1623,6 +1666,12 @@ extension DayEventQueryWhereDistinct
     });
   }
 
+  QueryBuilder<DayEvent, DayEvent, QDistinct> distinctByIsBirthday() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'isBirthday');
+    });
+  }
+
   QueryBuilder<DayEvent, DayEvent, QDistinct> distinctByIsLunar() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'isLunar');
@@ -1706,6 +1755,12 @@ extension DayEventQueryProperty
   QueryBuilder<DayEvent, int, QQueryOperations> createdAtProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'createdAt');
+    });
+  }
+
+  QueryBuilder<DayEvent, bool, QQueryOperations> isBirthdayProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'isBirthday');
     });
   }
 

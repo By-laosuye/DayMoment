@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../core/constants.dart';
+import '../core/utils/date_utils.dart';
 import '../data/models/day_event.dart';
 
 class NotificationService {
@@ -219,7 +220,9 @@ class NotificationService {
       for (var i = 0; i < milestones.length && i < maxMilestoneSlots; i++) {
         final m = milestones[i];
         if (!m.enabled) continue;
-        final dates = m.reminderDates(event.targetDate);
+        // 生日模式按动态目标日安排；普通事件沿用原始 targetDate
+        final base = event.isBirthday ? currentTargetDate(event) : event.targetDate;
+        final dates = m.reminderDates(base);
         if (dates.isEmpty) continue;
         final ids = [
           for (var j = 0; j < dates.length && j < maxAdvanceSlots; j++)

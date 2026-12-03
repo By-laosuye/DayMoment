@@ -194,6 +194,10 @@ class DayEvent {
   late bool pinned;
   late int createdAt;
 
+  /// 生日模式：只取月日为模板，按当前年份动态换算目标日并逐年循环。
+  /// 开启后阳历卡片只显示阳历，农历卡片显示农历+今年对应阳历。
+  bool isBirthday = false;
+
   /// 是否展示在桌面小组件（全局最多一个，保存时互斥处理）
   bool showInWidget = false;
 
