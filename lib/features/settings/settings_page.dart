@@ -65,13 +65,19 @@ class SettingsPage extends ConsumerWidget {
                                   ? '已关闭提醒，取消了 $before 条待触发通知'
                                   : '已关闭提醒（当前没有待触发通知）';
                             } else {
-                              final events =
-                                  await ref.read(repositoryProvider).getAll();
-                              final count = await notifications.rescheduleAll(
-                                  events: events, enabled: true);
-                              message = count > 0
-                                  ? '已开启提醒，为现有纪念日安排了 $count 条通知'
-                                  : '已开启提醒，但当前没有可安排的通知（请检查提醒节点日期是否在未来）';
+                              final allowed =
+                                  await notifications.ensurePermission();
+                              if (!allowed) {
+                                message = '已开启提醒，但系统通知权限未开启，请在系统设置中允许 DayMoment 发送通知';
+                              } else {
+                                final events =
+                                    await ref.read(repositoryProvider).getAll();
+                                final count = await notifications.rescheduleAll(
+                                    events: events, enabled: true);
+                                message = count > 0
+                                    ? '已开启提醒，为现有纪念日安排了 $count 条通知'
+                                    : '已开启提醒，但当前没有可安排的通知（请检查提醒节点日期是否在未来）';
+                              }
                             }
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -92,8 +98,8 @@ class SettingsPage extends ConsumerWidget {
                             ref.invalidate(showLunarProvider);
                           },
                           subtitle: showLunar
-                              ? '日期显示公历 + 农历'
-                              : '仅显示公历'),
+                              ? '已开启 · 新增可选农历，农历事件显示农历日期'
+                              : '已关闭 · 仅阳历'),
                         _row(Icons.date_range_outlined, '日期格式', store.dateFormat),
                         _row(Icons.text_fields_outlined, '字体大小', _fontLabel(fontScale),
                           onTap: () => _showFontSheet(context, ref, store)),

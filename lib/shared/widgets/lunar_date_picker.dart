@@ -20,6 +20,7 @@ Future<LunarDateResult?> showLunarDatePicker({
   DateTime? firstDate,
   DateTime? lastDate,
   bool initialLunarMode = false,
+  bool allowLunar = true,
 }) {
   return showModalBottomSheet<LunarDateResult>(
     context: context,
@@ -30,6 +31,7 @@ Future<LunarDateResult?> showLunarDatePicker({
       firstDate: firstDate ?? DateTime(1970),
       lastDate: lastDate ?? DateTime(2100, 12, 31),
       initialLunarMode: initialLunarMode,
+      allowLunar: allowLunar,
     ),
   );
 }
@@ -39,12 +41,14 @@ class _DateSheet extends StatefulWidget {
   final DateTime firstDate;
   final DateTime lastDate;
   final bool initialLunarMode;
+  final bool allowLunar;
 
   const _DateSheet({
     required this.initialDate,
     required this.firstDate,
     required this.lastDate,
     required this.initialLunarMode,
+    required this.allowLunar,
   });
 
   @override
@@ -96,7 +100,7 @@ class _DateSheetState extends State<_DateSheet> {
   @override
   void initState() {
     super.initState();
-    _lunarMode = widget.initialLunarMode;
+    _lunarMode = widget.initialLunarMode && widget.allowLunar;
     _selected = DateTime(
       widget.initialDate.year,
       widget.initialDate.month,
@@ -258,7 +262,9 @@ class _DateSheetState extends State<_DateSheet> {
     );
   }
 
-  Widget _buildTabs() => Container(
+  Widget _buildTabs() {
+    if (!widget.allowLunar) return const SizedBox.shrink();
+    return Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
@@ -272,6 +278,7 @@ class _DateSheetState extends State<_DateSheet> {
           ],
         ),
       );
+  }
 
   Widget _buildTab(String label, bool lunar) {
     final active = _lunarMode == lunar;

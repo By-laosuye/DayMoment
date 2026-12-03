@@ -12,6 +12,7 @@ class Milestone {
   final int advanceDays;     // 提前提醒天数：0=当天一次；>0=目标前N天每天一次（目标当天不提醒）
   final DateTime? atDate;    // kind=byDate 时使用（含年月日）
   final String label;
+  final String message;      // 自定义提醒文案（留空用智能默认）
   bool enabled;
   int? hour;
   int? minute;
@@ -23,6 +24,7 @@ class Milestone {
     this.advanceDays = 0,
     this.atDate,
     this.label = '',
+    this.message = '',
     this.enabled = true,
     this.hour,
     this.minute,
@@ -35,6 +37,7 @@ class Milestone {
         'advanceDays': advanceDays,
         'atDate': atDate?.millisecondsSinceEpoch,
         'label': label,
+        'message': message,
         'enabled': enabled,
         'hour': hour,
         'minute': minute,
@@ -60,6 +63,7 @@ class Milestone {
           ? null
           : DateTime.fromMillisecondsSinceEpoch(atMs.toInt()),
       label: (json['label'] as String?) ?? '',
+      message: (json['message'] as String?) ?? '',
       enabled: (json['enabled'] as bool?) ?? true,
       hour: (json['hour'] as num?)?.toInt(),
       minute: (json['minute'] as num?)?.toInt(),
@@ -73,6 +77,7 @@ class Milestone {
     int? advanceDays,
     DateTime? atDate,
     String? label,
+    String? message,
     bool? enabled,
     int? hour,
     int? minute,
@@ -84,6 +89,7 @@ class Milestone {
         advanceDays: advanceDays ?? this.advanceDays,
         atDate: atDate ?? this.atDate,
         label: label ?? this.label,
+        message: message ?? this.message,
         enabled: enabled ?? this.enabled,
         hour: hour ?? this.hour,
         minute: minute ?? this.minute,
@@ -126,6 +132,27 @@ class Milestone {
   String advanceText() => advanceDays > 0
       ? '提前${advanceDays}天每天提醒'
       : '当天提醒';
+
+  /// 每条通知的正文：提前 N 天时每天提示「还有几天」，
+  /// 当天（含指定日期）提示「就是今天」。与 [reminderDates] 顺序一一对应。
+  List<String> reminderBodies(String title, {EventType? type}) {
+    final custom = message.trim();
+    final node = label.isEmpty ? describe() : label;
+    final base = custom.isNotEmpty
+        ? custom
+        : switch (kind) {
+            ReminderKind.byDays =>
+              type == EventType.countUp ? '快到$node了' : '$node要到了',
+            ReminderKind.byDate => '$node到了',
+          };
+    if (kind == ReminderKind.byDate || advanceDays <= 0) {
+      return ['$base，就是今天 ✨'];
+    }
+    return [
+      for (var left = advanceDays; left >= 1; left--)
+        '$base，还有 $left 天',
+    ];
+  }
 
   /// 该节点实际需要安排通知的所有日期。
   /// - 指定日期：仅该日期一次

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../core/constants.dart';
 import '../data/models/day_event.dart';
@@ -9,6 +10,7 @@ import '../data/models/day_event.dart';
 class NotificationService {
   NotificationService._();
   static final instance = NotificationService._();
+  static const channelId = 'daymoment_reminder';
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
@@ -20,12 +22,49 @@ class NotificationService {
         debugPrint('notification tap: ${details.payload}');
       },
     );
+
+    // 关键：timezone 包默认按 UTC 解释时间，若不设置为设备本地时区，
+    // zonedSchedule 安排的通知会偏移 8 小时，表现为「提醒没有生效」。
+    try {
+      final name = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(name));
+      debugPrint('通知时区已设置为 $name');
+    } catch (e) {
+      debugPrint('读取设备时区失败，回退为 Asia/Shanghai：$e');
+      tz.setLocalLocation(tz.getLocation('Asia/Shanghai'));
+    }
+
     if (Platform.isAndroid) {
       final androidImpl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       // Android 13+ 运行时申请通知权限
       await androidImpl?.requestNotificationsPermission();
+      // Android 8+ 必须显式创建通知渠道，否则通知会被系统丢弃
+      await androidImpl?.createNotificationChannel(const AndroidNotificationChannel(
+        channelId, '纪念日提醒',
+        description: '纪念日前提醒',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      ));
     }
+  }
+
+  /// 系统通知权限是否已开启（Android 13+）
+  Future<bool> hasPermission() async {
+    if (!Platform.isAndroid) return true;
+    final impl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    return await impl?.areNotificationsEnabled() ?? true;
+  }
+
+  /// 申请通知权限；已授予时直接返回 true
+  Future<bool> ensurePermission() async {
+    if (await hasPermission()) return true;
+    if (!Platform.isAndroid) return false;
+    final impl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    return await impl?.requestNotificationsPermission() ?? false;
   }
 
   Future<void> scheduleForEvent({
@@ -36,15 +75,15 @@ class NotificationService {
     required RepeatMode repeat,
   }) async {
     const android = AndroidNotificationDetails(
-      'daymoment_reminder', '纪念日提醒',
+      channelId, '纪念日提醒',
       channelDescription: '纪念日前提醒',
       importance: Importance.high,
       priority: Priority.high,
     );
     Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
           id,
-          'DayMoment 提醒',
-          '$title 快到了，别忘了这个重要的日子',
+          title,
+          '快到了，别忘了这个重要的日子 ✨',
           _nextOccurrence(date, time, repeat),
           const NotificationDetails(android: android),
           androidScheduleMode: mode,
@@ -97,25 +136,37 @@ class NotificationService {
     required List<DateTime> dates,
     required TimeOfDay time,
     required String label,
+    List<String>? bodies,
   }) async {
     const android = AndroidNotificationDetails(
-      'daymoment_reminder', '纪念日提醒',
+      channelId, '纪念日提醒',
       channelDescription: '纪念日前提醒',
       importance: Importance.high,
       priority: Priority.high,
     );
+    if (!await hasPermission()) {
+      debugPrint('通知权限未开启，跳过 ${dates.length} 条提醒安排');
+      return 0;
+    }
     final now = tz.TZDateTime.now(tz.local);
     var scheduledCount = 0;
     for (var i = 0; i < dates.length && i < ids.length; i++) {
       final d = dates[i];
       final scheduled = tz.TZDateTime(
         tz.local, d.year, d.month, d.day, time.hour, time.minute);
-      if (scheduled.isBefore(now)) continue;
+      if (scheduled.isBefore(now)) {
+        debugPrint('跳过已过期提醒 #${ids[i]}: $scheduled');
+        continue;
+      }
 
       Future<void> fire(AndroidScheduleMode mode) => _plugin.zonedSchedule(
             ids[i],
-            'DayMoment 提醒',
-            '$title · $label 到了',
+            // 标题直接展示事件与节点，正文用温暖短句；
+            // 顶部「DayMoment · 现在」由系统按应用名生成，无法也不必在标题里重复
+            '$title · $label',
+            (bodies != null && i < bodies.length)
+                ? bodies[i]
+                : '别忘了这个重要的日子 ✨',
             scheduled,
             const NotificationDetails(android: android),
             androidScheduleMode: mode,
@@ -126,13 +177,19 @@ class NotificationService {
       try {
         await fire(AndroidScheduleMode.exactAllowWhileIdle);
         scheduledCount++;
-      } catch (_) {
+        debugPrint('已安排精确提醒 #${ids[i]} @ $scheduled (${tz.local.name})');
+      } catch (e) {
+        debugPrint('精确提醒安排失败，尝试不精确模式：$e');
         try {
           await fire(AndroidScheduleMode.inexactAllowWhileIdle);
           scheduledCount++;
-        } catch (_) {}
+          debugPrint('已安排普通提醒 #${ids[i]} @ $scheduled');
+        } catch (e2) {
+          debugPrint('通知安排失败 #${ids[i]}：$e2');
+        }
       }
     }
+    debugPrint('本次共安排 $scheduledCount 条提醒');
     return scheduledCount;
   }
 
@@ -174,6 +231,7 @@ class NotificationService {
           dates: dates.sublist(0, ids.length),
           time: TimeOfDay(hour: m.hour ?? 8, minute: m.minute ?? 0),
           label: m.label.isEmpty ? m.describe() : m.label,
+          bodies: m.reminderBodies(event.title, type: event.type),
         );
       }
     }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/date_utils.dart';
+import '../../data/models/day_event.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../shared/widgets/day_card.dart';
@@ -70,25 +71,40 @@ class HomePage extends ConsumerWidget {
                   data: (events) {
                     final sorted = sortEvents(events);
                     if (sorted.isEmpty) return const _EmptyView();
-                    return RefreshIndicator(
-                      color: AppColors.orange,
-                      onRefresh: () async => ref.invalidate(eventsProvider),
-                      child: ListView.builder(
-                        padding: const EdgeInsets.only(top: 6, bottom: 100),
-                        itemCount: sorted.length,
-                        itemBuilder: (_, i) => DayCard(
-                          event: sorted[i],
-                          listMode: !cardView,
-                          primary: sorted[i].pinned || i == 0,
-                          onTap: () => context.push('/detail/${sorted[i].id}'),
-                        ),
-                      ),
+                    return _HomePager(
+                      cardView: cardView,
+                      onViewChanged: (v) =>
+                          ref.read(homeCardViewProvider.notifier).toggle(v),
+                      cardPage: _buildList(context, ref, sorted, cardMode: true),
+                      listPage: _buildList(context, ref, sorted, cardMode: false),
                     );
                   },
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    WidgetRef ref,
+    List<DayEvent> sorted, {
+    required bool cardMode,
+  }) {
+    return RefreshIndicator(
+      color: AppColors.orange,
+      onRefresh: () async => ref.invalidate(eventsProvider),
+      child: ListView.builder(
+        padding: const EdgeInsets.only(top: 6, bottom: 100),
+        itemCount: sorted.length,
+        itemBuilder: (_, i) => DayCard(
+          event: sorted[i],
+          listMode: !cardMode,
+          primary: sorted[i].pinned || i == 0,
+          onTap: () => context.push('/detail/${sorted[i].id}'),
         ),
       ),
     );
@@ -215,4 +231,79 @@ class _EmptyView extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: AppColors.mutedOf(context))),
         ]),
       );
+}
+
+/// 首页两个 tab 的滑动容器：
+/// 手指拖动时页面实时跟随，松手后惯性吸附到目标页；
+/// 与顶部 tab 点击通过 cardView 状态双向同步。
+class _HomePager extends StatefulWidget {
+  final bool cardView;
+  final ValueChanged<bool> onViewChanged;
+  final Widget cardPage;
+  final Widget listPage;
+
+  const _HomePager({
+    required this.cardView,
+    required this.onViewChanged,
+    required this.cardPage,
+    required this.listPage,
+  });
+
+  @override
+  State<_HomePager> createState() => _HomePagerState();
+}
+
+class _HomePagerState extends State<_HomePager> {
+  late final PageController _controller;
+  bool _syncingFromSwipe = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PageController(initialPage: widget.cardView ? 0 : 1);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _animateTo(bool cardView) {
+    if (!_controller.hasClients) return;
+    final page = cardView ? 0 : 1;
+    if (_controller.page?.round() == page) return;
+    _controller.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _HomePager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cardView == widget.cardView) return;
+    if (_syncingFromSwipe) {
+      // 滑动本身已带动 PageView，交给它的惯性动画完成，不重复打断
+      _syncingFromSwipe = false;
+      return;
+    }
+    // 顶部 tab 点击引起的变化：平滑翻页
+    _animateTo(widget.cardView);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PageView(
+      controller: _controller,
+      onPageChanged: (page) {
+        final cardView = page == 0;
+        if (cardView == widget.cardView) return;
+        _syncingFromSwipe = true;
+        widget.onViewChanged(cardView);
+      },
+      children: [widget.cardPage, widget.listPage],
+    );
+  }
 }

@@ -76,6 +76,7 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
       firstDate: DateTime(1970),
       lastDate: DateTime(2100),
       initialLunarMode: _isLunar,
+      allowLunar: ref.read(showLunarProvider),
     );
     if (result != null && mounted) {
       setState(() {
@@ -93,11 +94,21 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
     if (picked != null && mounted) setState(() => _bgPath = picked.path);
   }
 
-  Future<void> _addReminder() async {
-    final m = await ReminderSheet.show(context);
+  Future<void> _addReminder({int? index}) async {
+    final editing = index == null ? null : _milestones[index];
+    final m = await ReminderSheet.show(
+      context,
+      existing: editing,
+      eventTitle: _titleCtrl.text.trim(),
+      eventType: _isCountUp ? EventType.countUp : EventType.countdown,
+    );
     if (m != null && mounted) {
       setState(() {
-        _milestones.add(m);
+        if (index == null) {
+          _milestones.add(m);
+        } else {
+          _milestones[index] = m;
+        }
         _remindEnabled = true;
       });
     }
@@ -131,9 +142,14 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
 
     try {
       await ref.read(widgetSyncProvider)(ref);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('组件同步失败：$e');
+    }
+
+    final notifications = ref.read(notificationServiceProvider);
+    var permissionOk = true;
+    var scheduled = 0;
     try {
-      final notifications = ref.read(notificationServiceProvider);
       // 取消主事件重复提醒（兼容旧逻辑）
       await notifications.cancel(id);
       // 取消该事件所有里程碑槽位：提前提醒会为同一节点安排多个通知
@@ -147,33 +163,61 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
       ]);
       // 「通知提醒」总开关关闭时不安排任何提醒（旧的已取消）
       if (_remindEnabled && ref.read(notifyProvider)) {
-        for (var i = 0; i < _milestones.length && i < maxMilestoneSlots; i++) {
-          final m = _milestones[i];
-          if (!m.enabled) continue;
-          final dates = m.reminderDates(_date);
-          if (dates.isEmpty) continue;
-          final ids = [
-            for (var j = 0; j < dates.length && j < maxAdvanceSlots; j++)
-              id * 1000 + i * 100 + j,
-          ];
-          await notifications.scheduleMilestone(
-            ids: ids,
-            title: title,
-            dates: dates.sublist(0, ids.length),
-            time: TimeOfDay(hour: m.hour ?? 8, minute: m.minute ?? 0),
-            label: m.label.isEmpty ? m.describe() : m.label,
-          );
+        permissionOk = await notifications.ensurePermission();
+        if (permissionOk) {
+          for (var i = 0; i < _milestones.length && i < maxMilestoneSlots; i++) {
+            final m = _milestones[i];
+            if (!m.enabled) continue;
+            final dates = m.reminderDates(_date);
+            if (dates.isEmpty) continue;
+            final ids = [
+              for (var j = 0; j < dates.length && j < maxAdvanceSlots; j++)
+                id * 1000 + i * 100 + j,
+            ];
+            scheduled += await notifications.scheduleMilestone(
+              ids: ids,
+              title: title,
+              dates: dates.sublist(0, ids.length),
+              time: TimeOfDay(hour: m.hour ?? 8, minute: m.minute ?? 0),
+              label: m.label.isEmpty ? m.describe() : m.label,
+              bodies: m.reminderBodies(
+                title,
+                type: _isCountUp ? EventType.countUp : EventType.countdown,
+              ),
+            );
+          }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('提醒安排失败：$e');
+    }
 
-    if (mounted) context.pop();
+    if (mounted) {
+      if (_remindEnabled && ref.read(notifyProvider) && !permissionOk) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('提醒已保存，但系统通知权限未开启，请在系统设置中允许 DayMoment 发送通知'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } else if (_remindEnabled && ref.read(notifyProvider) && scheduled == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('提醒已保存，但所选提醒日期均已过期，未安排通知'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      context.pop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final d = _date;
     final dateText = _isLunar ? toLunarText(d) : solarFullText(d);
+    // 「农历显示」关闭时，新增记录仅支持阳历；已有农历记录编辑时仍可见切换项
+    final allowLunar = ref.watch(showLunarProvider) || _isLunar;
     return Scaffold(
       body: WoodBackground(
         child: SafeArea(
@@ -228,12 +272,16 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
                   // 第二组选项卡：日期类型（与上一组卡片左右对齐）
                   _panel(children: [
                     const _GroupLabel('日期类型'),
-                    TypeSegment(
-                      isCountUp: _isLunar,
-                      labelTrue: '农历',
-                      labelFalse: '阳历',
-                      onChanged: (v) => setState(() => _isLunar = v),
-                    ),
+                    if (allowLunar)
+                      TypeSegment(
+                        isCountUp: _isLunar,
+                        labelTrue: '农历',
+                        labelFalse: '阳历',
+                        onChanged: (v) => setState(() => _isLunar = v),
+                      )
+                    else
+                      const Text('阳历（农历显示已在设置中关闭）',
+                          style: TextStyle(fontSize: 12, color: AppColors.inkMuted)),
                     const SizedBox(height: 6),
                     UnderlineField(label: '日期', value: dateText,
                       onTap: _pickDate),
@@ -488,33 +536,63 @@ class _AddEventPageState extends ConsumerState<AddEventPage> {
                   : Icons.calendar_month_rounded,
               size: 17, color: AppColors.orangeDark),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(m.label.isEmpty ? m.describe() : m.label,
-                  style: const TextStyle(fontSize: 13,
-                    fontWeight: FontWeight.w700, color: AppColors.ink)),
-              const SizedBox(height: 3),
-              Text('${m.describe()} · ${m.advanceText()} · ${(m.hour ?? 8).toString().padLeft(2, '0')}:${(m.minute ?? 0).toString().padLeft(2, '0')}',
-                  style: TextStyle(fontSize: 10.5,
-                    color: AppColors.mutedOf(context))),
-            ],
-          )),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => _addReminder(index: index),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.label.isEmpty ? m.describe() : m.label,
+                      style: const TextStyle(fontSize: 13,
+                        fontWeight: FontWeight.w700, color: AppColors.ink)),
+                  const SizedBox(height: 3),
+                  Text('${m.describe()} · ${m.advanceText()} · ${(m.hour ?? 8).toString().padLeft(2, '0')}:${(m.minute ?? 0).toString().padLeft(2, '0')}',
+                      style: TextStyle(fontSize: 10.5,
+                        color: AppColors.mutedOf(context))),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           SizedBox(
-            width: 40, height: 22,
+            width: 38, height: 22,
             child: Switch(
               value: m.enabled,
               onChanged: (v) => setState(
                   () => _milestones[index] = m.copyWith(enabled: v)),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline, size: 18),
-            color: AppColors.danger,
-            onPressed: () => setState(() => _milestones.removeAt(index)),
+          const SizedBox(width: 14),
+          // 编辑/删除收成一组紧凑按钮，与开关留出间距，避免挤在一起
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              color: AppColors.paper2,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              _miniIcon(Icons.edit_outlined, AppColors.orangeDark,
+                  '编辑提醒', () => _addReminder(index: index)),
+              _miniIcon(Icons.delete_outline, AppColors.danger,
+                  '删除提醒', () => setState(() => _milestones.removeAt(index))),
+            ]),
           ),
         ]),
+      );
+
+  Widget _miniIcon(IconData icon, Color color, String tip, VoidCallback onTap) =>
+      Tooltip(
+        message: tip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 28, height: 28,
+            alignment: Alignment.center,
+            child: Icon(icon, size: 16, color: color),
+          ),
+        ),
       );
 }
 

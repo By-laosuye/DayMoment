@@ -2,14 +2,28 @@ import 'package:flutter/material.dart';
 import '../../core/constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/day_event.dart';
+import 'lunar_date_picker.dart';
 import 'wheel_time_picker.dart';
 
-/// 自定义提醒弹窗：两种类型（按天数 / 指定日期时间），不预填默认项。
-/// 返回用户新建的 Milestone。
+/// 自定义提醒弹窗：两种类型（按天数 / 指定日期时间）。
+/// 传入 [existing] 时进入编辑模式，返回修改后的 Milestone。
 class ReminderSheet extends StatefulWidget {
-  const ReminderSheet({super.key});
+  final Milestone? existing;
+  final String? eventTitle;
+  final EventType? eventType;
+  const ReminderSheet({
+    super.key,
+    this.existing,
+    this.eventTitle,
+    this.eventType,
+  });
 
-  static Future<Milestone?> show(BuildContext context) =>
+  static Future<Milestone?> show(
+    BuildContext context, {
+    Milestone? existing,
+    String? eventTitle,
+    EventType? eventType,
+  }) =>
       showModalBottomSheet<Milestone>(
         context: context,
         isScrollControlled: true,
@@ -17,7 +31,11 @@ class ReminderSheet extends StatefulWidget {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
         ),
-        builder: (_) => const ReminderSheet(),
+        builder: (_) => ReminderSheet(
+          existing: existing,
+          eventTitle: eventTitle,
+          eventType: eventType,
+        ),
       );
 
   @override
@@ -28,28 +46,63 @@ class _ReminderSheetState extends State<ReminderSheet> {
   ReminderKind _kind = ReminderKind.byDays;
   ReminderUnit _unit = ReminderUnit.day;
   bool _advanceOn = true;          // 默认开启提前提醒（用户反馈：应提前提醒而非当天）
-  int _advanceDays = 3;            // 默认提前 3 天
+  int? _advanceDays;               // 提前天数；null=未选择（未输入目标数值前不高亮任何选项）
   final _daysCtrl = TextEditingController();
+  final _messageCtrl = TextEditingController();
   DateTime? _atDate;
-  TimeOfDay _time = const TimeOfDay(hour: 8, minute: 0);
+  TimeOfDay _time = TimeOfDay.fromDateTime(DateTime.now());
 
   static const _advanceOptions = [1, 3, 7, 15];
 
   @override
+  void initState() {
+    super.initState();
+    final m = widget.existing;
+    if (m == null) return;
+    // 编辑模式：回填已有提醒的全部配置
+    _kind = m.kind;
+    _unit = m.unit;
+    _advanceOn = m.advanceDays > 0;
+    _advanceDays = m.advanceDays > 0 ? m.advanceDays : 0;
+    _atDate = m.atDate;
+    _time = TimeOfDay(hour: m.hour ?? 8, minute: m.minute ?? 0);
+    _messageCtrl.text = m.message;
+    if (m.kind == ReminderKind.byDays) {
+      _daysCtrl.text = m.days > 0 ? '${m.days}' : '';
+    }
+  }
+
+  @override
   void dispose() {
     _daysCtrl.dispose();
+    _messageCtrl.dispose();
     super.dispose();
+  }
+
+  /// 目标数值输入变化：实时刷新预览；清空时取消提前天数选中，
+  /// 首次输入有效数值时给出默认「提前3天」，避免「选中了却没有目标数值」的不一致状态。
+  void _onDaysChanged(String text) {
+    final value = int.tryParse(text.trim()) ?? 0;
+    setState(() {
+      if (value <= 0) {
+        _advanceDays = null;
+      } else {
+        _advanceDays ??= 3;
+      }
+    });
   }
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final result = await showLunarDatePicker(
       context: context,
       initialDate: _atDate ?? now,
-      firstDate: DateTime(now.year - 1),
+      firstDate: DateTime(2000),
       lastDate: DateTime(now.year + 5),
+      initialLunarMode: false,
+      allowLunar: false,
     );
-    if (picked != null && mounted) setState(() => _atDate = picked);
+    if (result != null && mounted) setState(() => _atDate = result.date);
   }
 
   Future<void> _pickTime() async {
@@ -59,10 +112,20 @@ class _ReminderSheetState extends State<ReminderSheet> {
 
   void _confirm() {
     if (_kind == ReminderKind.byDays) {
-      final value = int.tryParse(_daysCtrl.text.trim()) ?? 0;
+      // 选「当天」时目标数值无意义，固定按第 1 天（起始日）处理
+      final sameDay = _advanceOn && _advanceDays == 0;
+      final value = sameDay
+          ? 1
+          : (int.tryParse(_daysCtrl.text.trim()) ?? 0);
       if (value <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('请输入有效的${_unitLabel(_unit)}数')),
+        );
+        return;
+      }
+      if (_advanceOn && _advanceDays == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('请选择提前提醒的天数')),
         );
         return;
       }
@@ -70,8 +133,9 @@ class _ReminderSheetState extends State<ReminderSheet> {
         kind: ReminderKind.byDays,
         days: value,
         unit: _unit,
-        advanceDays: _advanceOn ? _advanceDays : 0,
+        advanceDays: _advanceOn ? (_advanceDays ?? 0) : 0,
         label: _buildLabel(value),
+        message: _messageCtrl.text.trim(),
         hour: _time.hour,
         minute: _time.minute,
       ));
@@ -86,6 +150,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
         kind: ReminderKind.byDate,
         atDate: _atDate,
         label: '${_atDate!.month}月${_atDate!.day}日',
+        message: _messageCtrl.text.trim(),
         hour: _time.hour,
         minute: _time.minute,
       ));
@@ -126,8 +191,10 @@ class _ReminderSheetState extends State<ReminderSheet> {
                 const SizedBox(height: 10),
                 if (_kind == ReminderKind.byDays) ...[
                   _unitRow(),
-                  _row('目标数值', '', () {}, editable: true,
-                      hint: '＋ 输入${_unitLabel(_unit)}数'),
+                  // 「当天」提醒不需要目标数值，固定为第 1 天（起始日）
+                  if (_advanceDays != 0)
+                    _row('目标数值', '', () {}, editable: true,
+                        hint: '＋ 输入${_unitLabel(_unit)}数'),
                   _advanceBox(),
                 ] else
                   _row('提醒日期',
@@ -138,6 +205,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
                 _row('提醒时间',
                     '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')} ›',
                     _pickTime),
+                _messageRow(),
                 const SizedBox(height: 12),
                 Row(children: [
                   Expanded(child: _btn('取消', false, () => Navigator.pop(context))),
@@ -163,6 +231,46 @@ class _ReminderSheetState extends State<ReminderSheet> {
         ReminderUnit.month => '$value个月',
         ReminderUnit.year => value == 1 ? '一周年' : '$value周年',
       };
+
+  /// 智能默认文案：正向计时用「快到X了」，倒计时用「X要到了」
+  String _suggestMessage() {
+    final raw = int.tryParse(_daysCtrl.text.trim()) ?? 0;
+    final value = _advanceDays == 0 || raw <= 0 ? 1 : raw;
+    final node = _kind == ReminderKind.byDate
+        ? (_atDate == null ? '指定日期' : '${_atDate!.month}月${_atDate!.day}日')
+        : _buildLabel(value);
+    if (_kind == ReminderKind.byDate) return '$node到了';
+    return widget.eventType == EventType.countUp ? '快到$node了' : '$node要到了';
+  }
+
+  /// 自定义提醒文案（留空则使用上方智能默认）
+  Widget _messageRow() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: AppColors.paper2,
+            borderRadius: BorderRadius.circular(AppShadows.innerRadius)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('提醒文案', style: TextStyle(fontSize: 13, color: AppColors.ink)),
+          const SizedBox(height: 4),
+          TextField(
+            controller: _messageCtrl,
+            decoration: InputDecoration(
+              hintText: '默认：${_suggestMessage()}',
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.orangeDark),
+          ),
+          const SizedBox(height: 2),
+          Text('留空使用默认文案，提前提醒会自动追加「还有 N 天」',
+              style: TextStyle(fontSize: 10, color: AppColors.inkMuted)),
+        ]),
+      ),
+    );
+  }
 
   Widget _typeCard(ReminderKind kind, IconData icon, String title, String sub) {
     final on = _kind == kind;
@@ -197,7 +305,9 @@ class _ReminderSheetState extends State<ReminderSheet> {
 
   /// 提前提醒（默认开启，提前 N 天每天提醒，目标当天不提醒）
   Widget _advanceBox() {
-    final value = int.tryParse(_daysCtrl.text.trim()) ?? 0;
+    final rawValue = int.tryParse(_daysCtrl.text.trim()) ?? 0;
+    // 选「当天」时按第 1 天处理，无需填写目标数值
+    final value = _advanceDays == 0 ? 1 : rawValue;
     final timeStr = '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -272,21 +382,31 @@ class _ReminderSheetState extends State<ReminderSheet> {
   String _previewText(int value, String timeStr) {
     if (value <= 0) return '请先输入目标数值，查看提醒安排';
     final label = _buildLabel(value);
-    if (_advanceDays <= 0) {
-      return '仅在$label当天 $timeStr 提醒一次';
+    final advance = _advanceDays;
+    if (advance == null) return '请选择提前提醒的天数，查看提醒安排';
+    if (advance <= 0) {
+      return '仅在$label $timeStr 提醒一次';
     }
-    final start = value - _advanceDays;
+    final start = value - advance;
     final end = value - 1;
-    return '提前 $_advanceDays 天开始提醒：\n'
-        '第 $start 天起每天 $timeStr 各提醒一次，\n'
-        '直到第 $end 天，共 $_advanceDays 次；\n'
-        '$label当天不再提醒';
+    // 提前天数可能大于目标数值，此时日期落在起始日之前，用「起始日前 N 天」表述
+    String dayText(int n) => n >= 1 ? '第 $n 天' : '起始日前 ${1 - n} 天';
+    return '提前 $advance 天开始提醒：\n'
+        '${dayText(start)}起每天 $timeStr 各提醒一次，\n'
+        '直到${dayText(end)}，共 $advance 次；\n'
+        '$label不再提醒';
   }
 
   Widget _chip(String label, int days) {
     final on = _advanceDays == days;
     return GestureDetector(
-      onTap: () => setState(() => _advanceDays = days),
+      onTap: () => setState(() {
+        _advanceDays = days;
+        // 选中任一提前选项时回填数值（当天按第 1 天），避免数值留空导致预览无法生成
+        if (_daysCtrl.text.trim().isEmpty) {
+          _daysCtrl.text = days == 0 ? '1' : '$days';
+        }
+      }),
       child: AnimatedContainer(
         height: 34,
         alignment: Alignment.center,
@@ -331,6 +451,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
                   onTap: () => setState(() {
                     _unit = u;
                     _daysCtrl.clear();
+                    _advanceDays = null;
                   }),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -370,6 +491,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
               editable
                   ? SizedBox(width: 120, child: TextField(
                       controller: _daysCtrl,
+                      onChanged: _onDaysChanged,
                       textAlign: TextAlign.end,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(

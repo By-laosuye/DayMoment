@@ -97,13 +97,15 @@ String eventDateText(DayEvent e, {bool showLunar = true}) {
   return '$solar · 农历${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
 }
 
-/// 卡片紧凑版：空间有限，用「月日 · 农历月日」，关闭时只显示「月日」。
+/// 卡片紧凑版日期：按事件自身历法展示完整日期，不再同时显示双历。
+/// 农历事件显示农历年月日，阳历事件显示公历年月日与星期。
 String eventDateTextCompact(DayEvent e, {bool showLunar = true}) {
   final d = e.targetDate;
-  final solar = '${d.month}月${d.day}日';
-  if (!showLunar) return solar;
-  final lunar = Solar.fromDate(d).getLunar();
-  return '$solar · ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
+  if (e.isLunar) {
+    final lunar = Solar.fromDate(d).getLunar();
+    return '农历${lunar.getYear()}年${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
+  }
+  return '${d.year}年${d.month}月${d.day}日 星期${weekdayCn(d.weekday)}';
 }
 
 /// 制定日期时的展示文本（编辑页、列表页共用）

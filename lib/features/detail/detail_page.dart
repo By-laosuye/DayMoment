@@ -205,7 +205,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
           boxShadow: AppShadows.soft,
         ),
         child: Column(children: [
-          _infoRow('日历类型', event.isLunar ? '农历 · 每年重复' : '阳历 · 每年重复'),
+          _infoRow('日历类型', event.isLunar ? '农历' : '阳历'),
           _infoRow('起始日期', eventDateText(event, showLunar: showLunar)),
           _infoRow('计时方式', isCountdown ? '倒计时' : '正向计时'),
           _infoRow(
@@ -213,7 +213,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
             reminders.isEmpty
                 ? '未设置'
                 : reminders
-                    .map((m) => '${m.describe()} · ${m.advanceText()}')
+                    .map((m) => '${m.describe()} · ${m.advanceText()}${_reminderTime(m)}')
                     .join('、'),
           ),
           _infoRow('卡片背景图',
@@ -235,6 +235,12 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         ]),
       ),
     ]);
+  }
+
+  /// 提醒节点的时间，格式为 HH:mm（未设置时兼容旧数据不显示）
+  String _reminderTime(Milestone m) {
+    if (m.hour == null || m.minute == null) return '';
+    return ' · ${m.hour.toString().padLeft(2, '0')}:${m.minute.toString().padLeft(2, '0')}';
   }
 
   Widget _infoRow(String label, String value) => Padding(
