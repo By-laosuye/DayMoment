@@ -27,6 +27,16 @@ class _DetailPageState extends ConsumerState<DetailPage> {
   final GlobalKey _cardKey = GlobalKey();
   final GlobalKey _exportKey = GlobalKey();
 
+  /// 返回首页：优先沿路由栈 pop 回主页（保留主页在栈底，手势返回才不会直接退出 App）；
+  /// 仅当详情是根页面（如通知 payload 直达）时才用 go 重建主页。
+  void _backToHome(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final events = ref.watch(sortedEventsProvider);
@@ -55,7 +65,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   child: Row(children: [
-                    _circleBtn(Icons.arrow_back_ios_new, () => context.go('/')),
+                    _circleBtn(Icons.arrow_back_ios_new, () => _backToHome(context)),
                     const SizedBox(width: 16),
                     const Text('纪念日详情',
                         style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700,
@@ -68,7 +78,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                   child: PageView.builder(
                     itemCount: events.length,
                     controller: PageController(initialPage: index),
-                    onPageChanged: (i) => context.go('/detail/${events[i].id}'),
+                    onPageChanged: (i) => context.replace('/detail/${events[i].id}'),
                     itemBuilder: (_, i) => SingleChildScrollView(
                       padding: const EdgeInsets.only(bottom: 100),
                       child: _buildEvent(context, events[i], showLunar),
@@ -134,7 +144,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
             child: Stack(children: [
               if (bg != null && bg.isNotEmpty)
                 Positioned.fill(child: Opacity(
-                  opacity: 0.16,
+                  opacity: 0.45,
                   child: Image.file(io.File(bg), fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const SizedBox()),
                 )),
@@ -363,7 +373,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     } catch (_) {}
     if (!mounted) return;
     // ignore: use_build_context_synchronously
-    context.go('/');
+    _backToHome(context);
   }
 
   Widget _sheetItem({

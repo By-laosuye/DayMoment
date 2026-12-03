@@ -54,6 +54,9 @@ class _ReminderSheetState extends State<ReminderSheet> {
 
   static const _advanceOptions = [1, 3, 7, 15];
 
+  /// 编辑已有提醒时，标题与按钮切换为「编辑提醒 / 修改」
+  bool get _isEditing => widget.existing != null;
+
   @override
   void initState() {
     super.initState();
@@ -177,8 +180,8 @@ class _ReminderSheetState extends State<ReminderSheet> {
                   decoration: BoxDecoration(color: AppColors.apricot,
                       borderRadius: BorderRadius.circular(99)))),
                 const SizedBox(height: 12),
-                const Center(child: Text('自定义提醒',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
+                Center(child: Text(_isEditing ? '编辑提醒' : '自定义提醒',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
                         color: AppColors.ink))),
                 const SizedBox(height: 14),
                 Row(children: [
@@ -210,7 +213,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
                 Row(children: [
                   Expanded(child: _btn('取消', false, () => Navigator.pop(context))),
                   const SizedBox(width: 10),
-                  Expanded(child: _btn('添加提醒', true, _confirm)),
+                  Expanded(child: _btn(_isEditing ? '修改' : '添加提醒', true, _confirm)),
                 ]),
               ],
             ),
@@ -232,15 +235,14 @@ class _ReminderSheetState extends State<ReminderSheet> {
         ReminderUnit.year => value == 1 ? '一周年' : '$value周年',
       };
 
-  /// 智能默认文案：正向计时用「快到X了」，倒计时用「X要到了」
+  /// 默认通知正文：纪念日名称 + 还剩多少天（示例天数取已选提前天数或 3）
   String _suggestMessage() {
-    final raw = int.tryParse(_daysCtrl.text.trim()) ?? 0;
-    final value = _advanceDays == 0 || raw <= 0 ? 1 : raw;
-    final node = _kind == ReminderKind.byDate
-        ? (_atDate == null ? '指定日期' : '${_atDate!.month}月${_atDate!.day}日')
-        : _buildLabel(value);
-    if (_kind == ReminderKind.byDate) return '$node到了';
-    return widget.eventType == EventType.countUp ? '快到$node了' : '$node要到了';
+    final name = widget.eventTitle?.trim() ?? '';
+    final title = name.isNotEmpty ? name : '这个日子';
+    final sample = (_advanceDays != null && _advanceDays! > 0)
+        ? _advanceDays!
+        : 3;
+    return '$title，还有 $sample 天';
   }
 
   /// 自定义提醒文案（留空则使用上方智能默认）
@@ -265,7 +267,7 @@ class _ReminderSheetState extends State<ReminderSheet> {
             style: const TextStyle(fontSize: 12.5, color: AppColors.orangeDark),
           ),
           const SizedBox(height: 2),
-          Text('留空使用默认文案，提前提醒会自动追加「还有 N 天」',
+          const Text('留空使用默认文案：纪念日名称 + 还剩多少天',
               style: TextStyle(fontSize: 10, color: AppColors.inkMuted)),
         ]),
       ),

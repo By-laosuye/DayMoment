@@ -133,18 +133,17 @@ class Milestone {
       ? '提前${advanceDays}天每天提醒'
       : '当天提醒';
 
-  /// 每条通知的正文：提前 N 天时每天提示「还有几天」，
-  /// 当天（含指定日期）提示「就是今天」。与 [reminderDates] 顺序一一对应。
+  /// 每条通知的正文：默认「提醒标题 + 还剩几天」，
+  /// 用户自定义了文案时则以自定义文案作为前缀。
+  /// 提前 N 天时每天提示剩余天数，当天（含指定日期）提示「就是今天」。
+  /// 与 [reminderDates] 顺序一一对应。
   List<String> reminderBodies(String title, {EventType? type}) {
     final custom = message.trim();
     final node = label.isEmpty ? describe() : label;
+    // 默认正文以事件标题开头；标题为空时回退到节点描述
     final base = custom.isNotEmpty
         ? custom
-        : switch (kind) {
-            ReminderKind.byDays =>
-              type == EventType.countUp ? '快到$node了' : '$node要到了',
-            ReminderKind.byDate => '$node到了',
-          };
+        : (title.trim().isNotEmpty ? title.trim() : node);
     if (kind == ReminderKind.byDate || advanceDays <= 0) {
       return ['$base，就是今天 ✨'];
     }

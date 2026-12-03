@@ -59,7 +59,7 @@ class DayCard extends ConsumerWidget {
               children: [
                 if (bg != null && bg.isNotEmpty)
                   Positioned.fill(child: Opacity(
-                    opacity: 0.24,
+                    opacity: 0.45,
                     child: Image.file(io.File(bg), fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const SizedBox()),
                   )),
